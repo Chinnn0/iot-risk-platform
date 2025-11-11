@@ -10,6 +10,9 @@ from risk.scoring import compute_risk
 from ai.report import build_text_report
 from scanner.engine import run_scan
 from sqlalchemy import func  # 最上面記得加這個 import
+from fastapi import Response
+from typing import Optional, Literal
+
 
 
 app = FastAPI(title="IoT Risk Platform")
@@ -39,6 +42,39 @@ class DeviceCreate(BaseModel):
 
 class ScanCreate(BaseModel):
     scan_type: str = "quick"     # 之後你可以支援 full / custom
+
+class ScanHandlingUpdate(BaseModel):
+    handling_status: Literal["unhandled", "in_progress", "resolved", "accepted"]
+    handled_by: Optional[str] = None
+    handled_note: Optional[str] = None
+
+
+# ---------- IoT 資安概論 / 說明 ----------
+@app.get("/iot-overview")
+def iot_overview():
+    """
+    提供給前端「說明頁／幫助中心」使用的 IoT 資安簡介。
+    """
+    return {
+        "title": "IoT 資安概論（家用／小型企業環境）",
+        "description": (
+            "本系統專門用來評估家用與小型企業環境中的 IoT 資安風險。"
+            "透過自動化掃描與風險評分，盤點路由器後方的各種設備（如 IP 攝影機、智慧插座、NAS、手機等），"
+            "找出常見問題，例如對外開放的管理介面、預設帳號密碼、未加密 HTTP／MQTT 與老舊韌體等，"
+            "並以量化分數與 AI 報告協助使用者了解哪些設備風險較高、應優先修補。"
+        ),
+        "architecture": [
+            "Internet → 路由器／閘道器 → 內網設備（PC／手機／IoT 裝置）",
+            "IoT 裝置多半位於路由器後方內網，透過 NAT 對外上網",
+        ],
+        "attack_surface": [
+            "對外開放的管理介面與服務（HTTP、Telnet、RTSP 等）",
+            "預設帳號密碼或弱密碼，長期未變更",
+            "未加密的通訊協定（HTTP、未受保護的 MQTT）",
+            "長期未更新的韌體與服務版本，包含已知 CVE 弱點",
+        ],
+    }
+
 
 
 # ---------- 測試用 ----------
@@ -148,10 +184,33 @@ def get_scan(scan_id: int, db: Session = Depends(get_db)):
     )
     return {"scan": scan, "vulnerabilities": vulns}
 
+# ---------- 更新掃描紀錄的處理狀態 ----------
+@app.patch("/scans/{scan_id}/handling")
+def update_scan_handling(
+    scan_id: int,
+    body: ScanHandlingUpdate,
+    db: Session = Depends(get_db),
+):
+    scan = db.query(ScanTask).filter(ScanTask.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="找不到該掃描紀錄")
+
+    scan.handling_status = body.handling_status
+    scan.handled_by = body.handled_by
+    scan.handled_note = body.handled_note
+
+    # 若狀態為 resolved / accepted，順便記錄處理完成時間
+    if body.handling_status in ("resolved", "accepted"):
+        scan.handled_at = datetime.utcnow()
+
+    db.commit()
+    db.refresh(scan)
+    return scan
+
 
 # ---------- 對設備發起掃描（目前核心邏輯在 scanner.engine） ----------
 @app.post("/devices/{device_id}/scan")
-def run_fake_scan(
+def run_device_scan(
     device_id: int,
     body: ScanCreate,
     db: Session = Depends(get_db),
@@ -162,13 +221,14 @@ def run_fake_scan(
 
     started = datetime.utcnow()
 
-    # 呼叫自製掃描器（目前是示範資料）
+    # 1️⃣ 呼叫真正的掃描引擎（scanner/engine.py）
+    #    會依照你的 COMMON_PORTS + 規則（HTTP / Telnet / RTSP / MQTT / Header）產生結果
     open_ports, findings = run_scan(
         target_ip=device.ip_address,
         scan_type=body.scan_type,
     )
 
-    # 給風險模型用的簡化版資料
+    # 2️⃣ 準備給風險評分模型用的資料（只需要 severity）
     vulns_for_scoring = [
         {"severity": f.severity}
         for f in findings
@@ -179,11 +239,12 @@ def run_fake_scan(
         vulns=vulns_for_scoring,
     )
 
-    crit = counts.get("critical", 0)
-    high = counts.get("high", 0)
-    medium = counts.get("medium", 0)
-    low = counts.get("low", 0)
+    crit_count = counts.get("critical", 0)
+    high_count = counts.get("high", 0)
+    medium_count = counts.get("medium", 0)
+    low_count = counts.get("low", 0)
 
+    # 3️⃣ 在 DB 建立一筆 ScanTask（這次掃描紀錄）
     scan = ScanTask(
         device_id=device.id,
         scan_type=body.scan_type,
@@ -192,16 +253,16 @@ def run_fake_scan(
         status="completed",
         risk_score=risk_score,
         risk_level=risk_level,
-        vuln_critical=crit,
-        vuln_high=high,
-        vuln_medium=medium,
-        vuln_low=low,
+        vuln_critical=crit_count,
+        vuln_high=high_count,
+        vuln_medium=medium_count,
+        vuln_low=low_count,
         total_open_ports=len(open_ports),
     )
     db.add(scan)
     db.flush()  # 讓 scan.id 產生出來
 
-    # 寫入弱點列表
+    # 4️⃣ 把掃到的每一個 finding 寫成 DB 裡的 Vulnerability
     for f in findings:
         vuln = Vulnerability(
             scan_id=scan.id,
@@ -216,9 +277,10 @@ def run_fake_scan(
         )
         db.add(vuln)
 
-    # 更新設備最後風險
+    # 5️⃣ 更新 Device 的最後風險分數＆狀態
     device.last_risk_score = risk_score
     device.last_risk_level = risk_level
+
     if risk_level == "high":
         device.status = "critical"
     elif risk_level == "medium":
@@ -230,16 +292,25 @@ def run_fake_scan(
 
     db.commit()
     db.refresh(scan)
+    db.refresh(device)
 
+    # 6️⃣ 回傳給前端看的結果
     return {
-        "message": "掃描完成（目前為示範資料，掃描核心在 scanner.engine 中）",
+        "message": "掃描完成",
         "scan_id": scan.id,
         "device_id": device.id,
         "risk_score": risk_score,
         "risk_level": risk_level,
         "vulnerability_count": len(findings),
-        "open_ports": [op.port for op in open_ports],
+        "open_ports": [
+            {
+                "port": p.port,
+                "service": p.service,
+            }
+            for p in open_ports
+        ],
     }
+
 # ---------- 某設備的掃描紀錄 ----------
 @app.get("/devices/{device_id}/scans")
 def list_device_scans(device_id: int, db: Session = Depends(get_db)):
@@ -254,6 +325,50 @@ def list_device_scans(device_id: int, db: Session = Depends(get_db)):
         .all()
     )
     return scans
+# ---------- 某設備的風險趨勢（分數變化） ----------
+@app.get("/devices/{device_id}/scan-trend")
+def get_device_scan_trend(device_id: int, db: Session = Depends(get_db)):
+    device = db.query(Device).filter(Device.id == device_id).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="找不到該設備")
+
+    # 依時間排序（由舊到新），方便前端畫線圖
+    scans = (
+        db.query(ScanTask)
+        .filter(ScanTask.device_id == device_id)
+        .order_by(ScanTask.started_at.asc())
+        .all()
+    )
+
+    trend = []
+    prev_score: float | None = None
+
+    for s in scans:
+        delta = None
+        if prev_score is not None and s.risk_score is not None:
+            delta = s.risk_score - prev_score
+
+        trend.append(
+            {
+                "scan_id": s.id,
+                "started_at": s.started_at,
+                "finished_at": s.finished_at,
+                "risk_score": s.risk_score,
+                "risk_level": s.risk_level,
+                "delta_from_prev": delta,
+                "vuln_critical": s.vuln_critical,
+                "vuln_high": s.vuln_high,
+                "vuln_medium": s.vuln_medium,
+                "vuln_low": s.vuln_low,
+            }
+        )
+        prev_score = s.risk_score
+
+    return {
+        "device_id": device.id,
+        "device_name": device.name,
+        "trend": trend,
+    }
 
 
 # ---------- AI 報告 ----------
@@ -275,6 +390,7 @@ def generate_ai_report(scan_id: int, db: Session = Depends(get_db)):
         "ip_address": device.ip_address,
         "device_type": device.device_type,
         "criticality": device.criticality,
+        "location": device.location,
     }
     scan_dict = {
         "risk_score": scan.risk_score,
@@ -367,6 +483,20 @@ def dashboard_summary(db: Session = Depends(get_db)):
         "last_scan_time": last_scan_time,
         "top_devices": top_devices,
     }
+
+# ---------- 取得 AI 報告（純文字版） ----------
+@app.get("/ai-reports/{report_id}/text")
+def get_ai_report_text(report_id: int, db: Session = Depends(get_db)):
+    report = db.query(AIReport).filter(AIReport.id == report_id).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="找不到報告")
+
+    # 直接回傳純文字，讓瀏覽器用換行顯示
+    return Response(
+        content=report.report_text,
+        media_type="text/plain; charset=utf-8",
+    )
+
 @app.get("/ai-reports/{report_id}")
 def get_ai_report(report_id: int, db: Session = Depends(get_db)):
     report = db.query(AIReport).filter(AIReport.id == report_id).first()

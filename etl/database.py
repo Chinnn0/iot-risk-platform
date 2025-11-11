@@ -14,5 +14,5 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db():
-    """建立資料表（如果還沒建立）"""
+    """建立資料表"""
     Base.metadata.create_all(bind=engine)

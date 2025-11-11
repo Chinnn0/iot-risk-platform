@@ -10,6 +10,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import declarative_base, relationship
 
+
 Base = declarative_base()
 
 
@@ -60,6 +61,15 @@ class ScanTask(Base):
 
     device = relationship("Device", back_populates="scans")
     vulnerabilities = relationship("Vulnerability", back_populates="scan")
+        # 事件處理流程相關欄位
+    handling_status = Column(
+        String,
+        default="unhandled",
+    )  # unhandled / in_progress / resolved / accepted
+
+    handled_by = Column(String, nullable=True)       # 誰負責處理（可選填）
+    handled_note = Column(Text, nullable=True)       # 處理說明或備註
+    handled_at = Column(DateTime, nullable=True)     # 標記為 resolved/accepted 的時間點
 
 
 class Vulnerability(Base):

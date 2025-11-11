@@ -1,2 +1,5 @@
-uvicorn api.app:app --reload
+python -m uvicorn api.app:app --reload
 http://127.0.0.1:8000/docs#/
+git push -u origin main
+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
+
