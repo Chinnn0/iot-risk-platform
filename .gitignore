@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.pyc
+
+# 虛擬環境
+.venv/
+
+# 本機資料庫檔（如果不想一起傳，可以先忽略）
+iot_risk.db
