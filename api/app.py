@@ -41,7 +41,7 @@ class DeviceCreate(BaseModel):
 
 
 class ScanCreate(BaseModel):
-    scan_type: str = "quick"     # 之後你可以支援 full / custom
+    scan_type: str = "full"     # 之後你可以支援 full / custom
 
 class ScanHandlingUpdate(BaseModel):
     handling_status: Literal["unhandled", "in_progress", "resolved", "accepted"]

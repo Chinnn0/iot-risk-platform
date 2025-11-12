@@ -1,10 +1,10 @@
 from typing import List, Dict
 import json
 
-# 嘗試載入 OpenAI SDK，失敗的話 _client 會是 None（之後會自動 fallback）
+# 嘗試建立 OpenAI client，失敗時 _client 會是 None，系統會 fallback 到模板版報告
 try:
     from openai import OpenAI
-    _client = OpenAI()  # 會自動讀取環境變數 OPENAI_API_KEY
+    _client = OpenAI(timeout=100)  # 有 timeout 避免卡死
 except Exception:
     _client = None
 
@@ -15,8 +15,8 @@ def _build_template_report(
     vulns: List[Dict],
 ) -> str:
     """
-    這是「純模板版」的報告（沒有呼叫 LLM），
-    結構固定：摘要 / 風險總覽 / 弱點列表 / TOP3 / 限制說明。
+    模板版（非 LLM）報告，當 GPT-5 無法使用時的後備方案。
+    結構：摘要 / 風險總覽 / 弱點列表 / TOP3 / 後續建議 / 限制說明
     """
 
     name = device.get("name") or "未命名設備"
@@ -100,7 +100,7 @@ def _build_template_report(
     lines.append(f"設備名稱：{name} (IP：{ip})")
     lines.append(f"設備類型：{dev_type}")
     lines.append(f"設備重要度：{criticality_display}")
-    lines.append(f"部署位置／網路角色：{location}（假設位於家用／小型企業內網，經由路由器對外連線）")
+    lines.append(f"部署位置／網路角色：{location}（假設位於家用或小型企業內網，經由路由器對外連線）")
     lines.append("")
     lines.append(f"本次評估風險分數：{round(score, 1)} 分（滿分 100）")
     lines.append(f"本次評估風險等級：{level_display}")
@@ -172,7 +172,7 @@ def _build_template_report(
             lines.append("")
 
     # 5. 後續建議與限制
-    lines.append("【後續建議與限制】")
+    lines.append("【後續建議】")
     if level == "high":
         lines.append("－ 建議立即安排修補作業，並在完成修補後再次進行完整掃描，確認風險已明顯下降。")
     elif level == "medium":
@@ -182,7 +182,10 @@ def _build_template_report(
     else:
         lines.append("－ 雖然本次未發現明顯弱點，仍建議定期重新掃描以及留意新出現的漏洞資訊。")
 
-    lines.append("－ 本報告聚焦於技術性弱點掃描結果，僅作為風險管理與維運決策之參考。")
+    lines.append("【風險評分與法規限制說明】")
+    lines.append("－ 本系統的風險分數係整合技術弱點嚴重度與設備重要度，分數僅供相對比較與風險排序之用。")
+    lines.append("－ 風險等級區間範例：0–19 無明顯弱點、20–39 低風險、40–69 中風險、70–100 高風險。")
+    lines.append("－ 本報告聚焦於技術性弱點與基本設定風險，僅作為風險管理與維運決策之參考。")
     lines.append("－ 並未涵蓋完整的組織資安政策或法規遵循稽核，不等同於 ETSI EN 303 645、ISO/IEC 62443 等標準之正式符合性聲明。")
 
     return "\n".join(lines)
@@ -194,7 +197,7 @@ def _build_llm_report(
     vulns: List[Dict],
 ) -> str:
     """
-    使用 OpenAI Chat Completions，請 LLM 幫忙根據結構化資料寫一份報告。
+    使用 GPT-5（chat.completions）依據結構化資料產生完整報告。
     """
 
     if _client is None:
@@ -206,44 +209,105 @@ def _build_llm_report(
         "vulnerabilities": vulns,
     }
 
-    # 給模型看的指令（system + user），請它照我們要的章節輸出
+    # 專業版 system prompt：定義角色與寫作風格
+    system_prompt = (
+        "你是一位專門協助撰寫「IoT 弱點掃描與風險評估報告」的資安顧問，同時熟悉 CVSS、"
+        "IoT 資安標準（例如 ETSI EN 303 645、ISO/IEC 62443），以及常見的弱點管理流程。\n"
+        "請遵守以下原則：\n"
+        "1. 報告對象為具有基本 IT 背景但不一定是資安專家的老師或管理者。\n"
+        "2. 使用繁體中文，文字專業但避免過度學術，盡量搭配簡單說明。\n"
+        "3. 優先使用條列與短段落，讓讀者可以快速掃描重點。\n"
+        "4. 建議應該具體且可操作，例如關閉特定 Port、啟用 HTTPS、修改預設帳號密碼、限制管理介面僅能由內網存取等。\n"
+        "5. 風險分數概念：結合技術弱點嚴重度與設備重要度，不等同原始 CVSS 分數，而是簡化後的風險指標。\n"
+        "6. 分數區間對應：0–19 無明顯弱點、20–39 低風險、40–69 中風險、70–100 高風險，可在報告中用自然語言解釋。\n"
+        "7. 在適當段落可提及標準風險管理流程：事前規劃（設備盤點、資產清冊、風險分析）、事中維運（弱點掃描、演練與通報）、"
+        "事後改善（缺失追蹤、覆測與持續監控），並說明本系統主要涵蓋的是其中的「弱點掃描與風險分級」。\n"
+        "8. 描述 IoT 風險時，可適度提及：大量且分散的設備、更新不易、預設憑證、明文協定（HTTP、Telnet、未加密 MQTT）、"
+        "對外暴露的管理介面等典型問題。\n"
+        "9. 報告的首要目標是讓讀者一眼看出「哪些風險比較嚴重、為什麼、應該先做什麼」。\n"
+    )
+
+    # User prompt：說明要的章節與如何使用 JSON
     user_prompt = (
-        "你是一位專門評估 IoT 設備的資安顧問，請依照以下 JSON 資料撰寫一份繁體中文的弱點評估報告。\n"
-        "報告請包含以下章節，並用全形【】當作標題：\n"
-        "1. 【摘要】：簡短說明設備角色、本次整體風險分數與等級，弱點數量以及一句建議。\n"
-        "2. 【風險總覽】：列出設備基本資料（名稱、IP、類型、重要度）、本次風險分數與等級，\n"
-        "   並用一兩段話說明在家用／小型企業或小型企業環境中的角色與可能影響。請在此處或鄰近段落，\n"
-        "   簡要描述本次評估流程，例如「事前進行設備建檔與資產盤點，事中透過弱點掃描蒐集結果，事後依據結果產生報告並安排覆測」。\n"
-        "3. 【弱點列表（依嚴重度排序）】：針對每一條弱點，說明名稱／原因／影響／修補建議。\n"
-        "4. 【優先修補建議 TOP 3】：挑出最需要先處理的三項弱點，說明為何優先。\n"
-        "5. 【後續建議】：給出後續掃描頻率、監控與維運上的建議。\n"
-        "6. 【風險評分與法規限制說明】：\n"
-        "   - 說明本系統的風險評分概念：先依弱點嚴重度給予權重（例如 critical=40、high=25、medium=10、low=3）加總，\n"
-        "     作為「技術嚴重度分數」，再依設備重要度（high／medium／low）分別乘上約 1.5／1.0／0.7 形成最終分數。\n"
-        "   - 說明風險等級區間範例：0–19 無明顯弱點、20–39 低風險、40–69 中風險、70–100 高風險，使用自然語言描述即可，無需寫成公式。\n"
-        "   - 至少包含一句「本次評估僅針對技術弱點，不等同完整合規性稽核」，並可提醒讀者，如需完整符合 ETSI EN 303 645、\n"
-        "     ISO/IEC 62443 等 IoT 資安標準，仍需搭配額外的政策與流程稽核。\n"
-        "請根據下列 JSON 內容撰寫上述章節（不要再輸出 JSON，只輸出純文字報告）：\n\n"
+        "以下是從一個 IoT 弱點評估系統輸出的 JSON 結構化資料，包含：\n"
+        "- device：設備的基本資料（名稱、IP、類型、位置、重要度等）。\n"
+        "- scan：本次掃描的總體結果（風險分數、風險等級、統計資訊）。\n"
+        "- vulnerabilities：本次發現的弱點清單（嚴重度、服務/Port、描述、建議等）。\n\n"
+        "... 若 JSON 中某些欄位為空值或顯示為 'string'、'unknown' 等預設字樣，"
+        "請在報告中改以「未填寫」或略過，不要直接印出這些字樣。\n"
+        "請依據這些資料，撰寫一份完整的「IoT 弱點掃描與風險評估報告」。\n\n"
+        "報告必須使用以下章節與標題（全形中括號）：\n"
+        "1. 【摘要】\n"
+        "2. 【風險總覽】\n"
+        "3. 【弱點列表（依嚴重度排序）】\n"
+        "4. 【優先修補建議 TOP 3】\n"
+        "5. 【後續建議】\n"
+        "6. 【風險評分與法規限制說明】\n\n"
+        "各章節內容要求如下：\n"
+        "【摘要】：\n"
+        "- 用 1 至 2 個短段落說明設備角色、本次風險分數與等級、弱點數量，以及一句總體建議（例如立即修補、短期內改善或風險可接受但需監控）。\n\n"
+        "【風險總覽】：\n"
+        "- 條列設備名稱、IP、設備類型、部署位置與設備重要度。\n"
+        "- 說明本次評估可視為風險管理流程中「事前建檔與盤點 → 事中弱點掃描 → 事後修補與覆測」的一環。\n"
+        "- 說明本次評估聚焦在網路面弱點掃描與風險分級，尚未涵蓋原始碼掃描、完整滲透測試或政策面稽核。\n"
+        "- 用一段話描述若此設備遭入侵，對隱私、營運或其他設備可能造成的影響。\n\n"
+        "【弱點列表（依嚴重度排序）】：\n"
+        "- 依嚴重度順序列出所有弱點（critical→high→medium→low）。\n"
+        "- 每一項弱點包含：\n"
+        "  - 標題列：[嚴重度] 類別名稱 - Port / Service，例如：[HIGH] HTTP 明文管理介面 - Port 80 / http。\n"
+        "  - 為什麼會有風險（攻擊者可以做什麼）。\n"
+        "  - 可能造成的影響（例如帳號被竊取、設備被遠端控制或成為殭屍網路一部分等）。\n"
+        "  - 具體修補建議（例如關閉不必要的服務或對外管理介面、啟用 HTTPS/TLS、修改預設帳號與密碼、更新韌體、限制只能內網存取等）。\n"
+        "- 若弱點清單為空，請清楚說明本次未發現已知弱點，但仍建議定期更新與重新掃描。\n\n"
+        "【優先修補建議 TOP 3】：\n"
+        "- 從所有弱點中挑出最需要優先處理的最多三項（優先選 critical與high）。\n"
+        "- 對每一項說明為何需要優先處理，以及建議的修補步驟或短期權宜措施。\n\n"
+        "【後續建議】：\n"
+        "- 提出中長期可執行的做法，例如定期重新掃描與評估、新增或變更設備時納入掃描流程、\n"
+        "  建立設備資產清冊與維護紀錄、對同類型設備套用一致的安全設定基線等。\n\n"
+        "【風險評分與法規限制說明】：\n"
+        "- 用簡單易懂的文字說明風險分數設計概念：先依弱點嚴重度給予權重，加總形成技術嚴重度分數，\n"
+        "  再依設備重要度（high／medium／low）加權形成最終風險分數。\n"
+        "- 說明風險等級區間：0–19 無明顯弱點、20–39 低風險、40–69 中風險、70–100 高風險。\n"
+        "- 明確提醒本次評估僅針對技術面弱點與設定風險，不等同完整合規性審查，\n"
+        "  並指出如需確認是否符合 ETSI EN 303 645、ISO/IEC 62443 等 IoT 資安標準，仍需搭配政策、流程與管理面之額外稽核。\n\n"
+        "文字風格請保持專業但易懂，段落不要過長，善用條列，且不要輸出任何 JSON 或程式碼，只輸出純文字報告內容。\n\n"
+        "以下是 JSON 資料：\n\n"
         f"{json.dumps(payload, ensure_ascii=False, indent=2)}"
     )
 
+    print("【DEBUG】進到 LLM 版報告，準備呼叫 GPT-5 (chat.completions)")
+
     response = _client.chat.completions.create(
-        # 你可以換成有權限使用的模型名稱，例如 "gpt-4o" 或 "gpt-4o-mini"
-        model="gpt-4o-mini",
+        model="gpt-5-mini",  # 這裡就是你要的 GPT-5 模型，小型版
         messages=[
             {
                 "role": "system",
-                "content": "你是一位專門協助撰寫 IoT 弱點掃描報告的資安顧問，請使用繁體中文回答。",
+                "content": system_prompt,
             },
             {
                 "role": "user",
                 "content": user_prompt,
             },
         ],
-        temperature=0.3,
+        # GPT-5 這個路線不接受非預設 temperature，這裡就不要傳
     )
 
-    return response.choices[0].message.content.strip()
+    # debug：看 raw response
+    print("【DEBUG】OpenAI raw response =", repr(response))
+
+    content = None
+    try:
+        content = response.choices[0].message.content
+    except Exception as e:
+        print("【DEBUG】讀取 message.content 出錯：", e)
+
+    if not content:
+        content = "（模型沒有產生任何文字內容，請檢查模型名稱、API 呼叫方式與輸入格式。）"
+
+    print("【DEBUG】LLM content 前 100 字 =", repr(str(content)[:100]))
+
+    return str(content).strip()
 
 
 def build_text_report(
@@ -253,11 +317,14 @@ def build_text_report(
 ) -> str:
     """
     對外給 api.app 用的函式：
-    1. 優先嘗試用 LLM 產生報告
-    2. 如果失敗（沒 key、連不上、超時等），就退回模板版，系統不會整個爆掉
+    1. 優先嘗試用 GPT-5 產生報告
+    2. 如果失敗（沒 key、連不上、參數錯等），就退回模板版，系統不會整個爆掉
     """
     try:
-        return _build_llm_report(device, scan, vulns)
-    except Exception:
-        # 這裡你可以加 logging，把錯誤印出來方便 debug
+        print("【DEBUG】build_text_report：準備呼叫 LLM")
+        text = _build_llm_report(device, scan, vulns)
+        print("【DEBUG】build_text_report：LLM 回傳長度 =", len(text) if text else 0)
+        return text
+    except Exception as e:
+        print("【DEBUG】build_text_report：LLM 失敗，改用模板版。錯誤為：", repr(e))
         return _build_template_report(device, scan, vulns)

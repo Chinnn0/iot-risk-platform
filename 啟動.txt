@@ -1,5 +1,15 @@
-python -m uvicorn api.app:app --reload
-http://127.0.0.1:8000/docs#/
-git push -u origin main
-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
+.\.venv\Scripts\Activate
 
+python -m uvicorn api.app:app --reload
+
+http://127.0.0.1:8000/docs#/
+
+git push -u origin main
+
+$env:OPENAI_API_KEY =  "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"
+
+[System.Environment]::SetEnvironmentVariable(
+  "OPENAI_API_KEY",
+  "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",
+  "User"
+)
