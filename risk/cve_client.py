@@ -131,3 +131,55 @@ def search_cves(keyword: str, max_results: int = 3) -> List[Dict]:
             continue
 
     return results
+def search_cves_by_cpe(cpe: str, max_results: int = 10) -> List[Dict[str, Optional[float]]]:
+    """
+    用 CPE URI 向 NVD 查詢相關 CVE。
+    cpe 例子：cpe:2.3:o:dlink:dir-850l_firmware:1.21:*:*:*:*:*:*:*
+    """
+    if not cpe:
+        return []
+
+    params = {
+        "cpeName": cpe,
+        "resultsPerPage": max_results,
+    }
+    if NVD_API_KEY:
+        params["apiKey"] = NVD_API_KEY
+
+    try:
+        resp = requests.get(NVD_API_URL, params=params, timeout=20)
+        resp.raise_for_status()
+    except Exception as e:
+        print(f"【DEBUG】search_cves_by_cpe 呼叫 NVD API 失敗：{e}")
+        return []
+
+    data = resp.json()
+    results: List[Dict[str, Optional[float]]] = []
+
+    for item in data.get("vulnerabilities", []):
+        try:
+            cve = item["cve"]
+            cve_id = cve["id"]
+            descs = cve.get("descriptions") or []
+            description = descs[0]["value"] if descs else ""
+
+            metrics = cve.get("metrics") or {}
+            cvss_base = None
+            if "cvssMetricV31" in metrics:
+                cvss_base = metrics["cvssMetricV31"][0]["cvssData"]["baseScore"]
+            elif "cvssMetricV30" in metrics:
+                cvss_base = metrics["cvssMetricV30"][0]["cvssData"]["baseScore"]
+            elif "cvssMetricV2" in metrics:
+                cvss_base = metrics["cvssMetricV2"][0]["cvssData"]["baseScore"]
+
+            results.append(
+                {
+                    "cve_id": cve_id,
+                    "description": description,
+                    "cvss_base": float(cvss_base) if cvss_base is not None else None,
+                }
+            )
+        except Exception:
+            continue
+
+    return results

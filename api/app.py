@@ -1,10 +1,15 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, Literal, List
 
-from fastapi import FastAPI, Depends, HTTPException, Response
+from fastapi import FastAPI, Depends, HTTPException, Response, Request
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
+from collections import Counter
+from etl.database import SessionLocal  # 或你原本用的路徑
+from etl.schema import Device, ScanTask, Vulnerability  # 你的 ORM model
 
 from etl.database import SessionLocal, init_db
 from etl.schema import Device as DeviceModel, ScanTask, Vulnerability, AIReport
@@ -15,10 +20,11 @@ from risk.cve_enricher import enrich_findings_with_cves  # ★ 新增：CVE enri
 
 
 app = FastAPI(title="IoT Risk Platform")
+templates = Jinja2Templates(directory="templates")
+
 
 # 啟動時建立資料表
 init_db()
-
 
 # ---------- DB 連線 Dependency ----------
 def get_db():
@@ -279,10 +285,15 @@ def run_device_scan(
     # 4) 呼叫 NVD API 做 CVE enrichment（不讓失敗影響主要流程）
     try:
         device_info = {
-            "name": device.name,
-            "ip_address": device.ip_address,
-            "device_type": getattr(device, "device_type", None),
+        "id": device.id,
+        "name": device.name,
+        "ip_address": device.ip_address,
+        "device_type": device.device_type,
+        "location": device.location,
+        "criticality": device.criticality,
+        "cpe": device.cpe,   # 🔹 新增這行
         }
+
         cve_vuln_dicts = enrich_findings_with_cves(device_info, findings)
 
         for cv in cve_vuln_dicts:
@@ -596,3 +607,44 @@ def dashboard_summary(db: Session = Depends(get_db)):
         "last_scan_time": last_scan_time,
         "top_devices": top_devices,
     }
+
+@app.get("/scans/{scan_id}/html-report", response_class=HTMLResponse)
+def get_html_report(scan_id: int, request: Request, db: Session = Depends(get_db)):
+    # 1) 抓掃描與設備
+    scan = db.query(ScanTask).filter(ScanTask.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="找不到此掃描紀錄")
+
+    device = db.query(DeviceModel).filter(DeviceModel.id == scan.device_id).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="找不到相關設備")
+
+    vulns = db.query(Vulnerability).filter(Vulnerability.scan_id == scan_id).all()
+
+    # 2) 做一點統計資料給模板用（風險分級統計）
+    sev_counts = Counter((v.severity or "medium").lower() for v in vulns)
+    stats = {
+        "total": len(vulns),
+        "critical": sev_counts.get("critical", 0),
+        "high": sev_counts.get("high", 0),
+        "medium": sev_counts.get("medium", 0),
+        "low": sev_counts.get("low", 0),
+        # 之後如果有專門標示滲透測試來源可以改判斷
+        "has_pentest": any((v.source or "").startswith("pentest") for v in vulns),
+    }
+
+    # 3) 渲染 templates/scan_report.html
+    return templates.TemplateResponse(
+        "scan_report.html",
+        {
+            "request": request,
+            "device": device,
+            "scan": scan,
+            "stats": stats,
+            "vulns": vulns,
+        },
+    )
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard_page(request: Request):
+    return templates.TemplateResponse("dashboard.html", {"request": request})

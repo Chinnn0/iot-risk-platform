@@ -1,3 +1,8 @@
+python -m venv .venv
+pip install fastapi "uvicorn[standard]"
+pip install -r requirements.txt
+
+
 .\.venv\Scripts\Activate
 
 python -m uvicorn api.app:app --reload
@@ -5,6 +10,8 @@ python -m uvicorn api.app:app --reload
 http://127.0.0.1:8000/docs#/
 
 git push -u origin main
+
+$env:NVD_API_KEY = "a511dbfc-d537-4dd3-b08c-4e1ef7b35ea6"
 
 $env:OPENAI_API_KEY =  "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"
 
@@ -21,3 +28,12 @@ sudo systemctl stop mosquitto
 
 
 nmap -n -sT -Pn --disable-arp-ping -p 80,443,23,554,1883 192.168.50.24
+
+{
+  "name": "VM1",
+  "ip_address": "192.168.50.24",
+  "device_type": "string",
+  "os": "Ubuntu",
+  "location": "VM",
+  "criticality": "high"
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <title>IoT 資安設備風險評估平台 - Dashboard</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+           background:#f5f5f7; margin:0; padding:24px; }
+    .page { max-width:1200px; margin:0 auto; }
+    .alert { background:#fee2e2; border:1px solid #fecaca; color:#b91c1c;
+             padding:12px 16px; border-radius:12px; margin-bottom:16px; }
+    .cards { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; }
+    .card { flex:1 1 220px; background:#fff; border-radius:12px;
+            padding:12px 14px; box-shadow:0 6px 18px rgba(15,23,42,0.04); }
+    .card-title { font-size:0.9rem; color:#6b7280; margin-bottom:4px; }
+    .card-value { font-size:1.4rem; font-weight:600; }
+    .tag { font-size:0.8rem; padding:2px 8px; border-radius:999px;
+           background:#e5e7eb; color:#374151; margin-left:4px; }
+    .tag-high { background:#fee2e2; color:#b91c1c; }
+    .tag-medium { background:#fef9c3; color:#92400e; }
+    .tag-low { background:#dcfce7; color:#166534; }
+    .flow { margin-top:16px; background:#fff; border-radius:12px; padding:14px; }
+    .flow-title { font-weight:600; margin-bottom:8px; }
+    .flow-row { margin-bottom:8px; font-size:0.9rem; }
+    .bar-bg { height:6px; border-radius:999px; background:#e5e7eb; overflow:hidden;}
+    .bar-fg { height:100%; background:#111827; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <h2>IoT 資安設備風險評估平台 - Dashboard</h2>
+
+  <!-- 🔴 顶部警示 -->
+  <div id="alert-box" class="alert" style="display:none;"></div>
+
+  <!-- ▶️ 三階段進度 -->
+  <div class="flow">
+    <div class="flow-title">評估流程進度（事前規劃 → 事中維運 → 事後改善）</div>
+
+    <div class="flow-row">
+      事前規劃
+      <div class="bar-bg"><div id="bar-pre" class="bar-fg" style="width:0%;"></div></div>
+      <span id="pre-label"></span>
+    </div>
+
+    <div class="flow-row">
+      事中維運
+      <div class="bar-bg"><div id="bar-in" class="bar-fg" style="width:0%;"></div></div>
+      <span id="in-label"></span>
+    </div>
+
+    <div class="flow-row">
+      事後改善
+      <div class="bar-bg"><div id="bar-post" class="bar-fg" style="width:0%;"></div></div>
+      <span id="post-label"></span>
+    </div>
+  </div>
+
+  <!-- 🧊 四個 summary 卡片 -->
+  <div class="cards">
+    <div class="card">
+      <div class="card-title">總設備數量</div>
+      <div class="card-value" id="card-devices">--</div>
+      <div id="card-devices-sub" style="font-size:0.8rem;color:#6b7280;"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">已識別漏洞</div>
+      <div class="card-value" id="card-vulns">--</div>
+    </div>
+    <div class="card">
+      <div class="card-title">風險評分</div>
+      <div class="card-value" id="card-risk">--</div>
+      <div id="card-risk-tag"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">掃描狀態</div>
+      <div class="card-value" id="card-scan-status">--</div>
+      <div id="card-scan-next" style="font-size:0.8rem;color:#6b7280;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+async function loadDashboard() {
+  // 如果 HTML 是透過 FastAPI 當 static 檔案提供，可以直接寫 "/dashboard/overview"
+  const res = await fetch("/dashboard/overview");
+
+  const data = await res.json();
+
+  // 🔴 警示框
+  const alertBox = document.getElementById("alert-box");
+  if (data.alert.critical_unhandled_count > 0) {
+    const c = data.alert.critical_unhandled_count;
+    const cve = data.alert.top_critical_cve_id || "高危漏洞";
+    alertBox.innerText =
+      `偵測到 ${c} 個嚴重漏洞，需要立即處理；建議優先修補 ${cve} 等高危漏洞。`;
+    alertBox.style.display = "block";
+  }
+
+  // ▶️ 三條進度條
+  function setBar(idBar, idLabel, rate) {
+    const percent = Math.round(rate * 100);
+    document.getElementById(idBar).style.width = percent + "%";
+    document.getElementById(idLabel).innerText = percent + "% 完成";
+  }
+  setBar("bar-pre", "pre-label", data.flow.pre_assessment);
+  setBar("bar-in", "in-label", data.flow.in_operation);
+  setBar("bar-post", "post-label", data.flow.post_improvement);
+
+  // 🧊 四個卡片
+  const s = data.summary;
+  document.getElementById("card-devices").innerText = s.total_devices + " 台";
+  document.getElementById("card-devices-sub").innerText =
+    `${s.devices_with_risk} 台設備存在風險`;
+
+  document.getElementById("card-vulns").innerText = s.total_vulns + " 個";
+
+  document.getElementById("card-risk").innerText =
+    `${s.avg_risk_score} / 100`;
+
+  const riskTag = document.getElementById("card-risk-tag");
+  const tagSpan = document.createElement("span");
+  tagSpan.classList.add("tag");
+  if (s.network_risk_level === "high") tagSpan.classList.add("tag-high");
+  else if (s.network_risk_level === "medium") tagSpan.classList.add("tag-medium");
+  else if (s.network_risk_level === "low") tagSpan.classList.add("tag-low");
+  tagSpan.innerText = ({high:"高風險",medium:"中等風險",low:"低風險",none:"無風險"})[s.network_risk_level] || s.network_risk_level;
+  riskTag.innerHTML = "";
+  riskTag.appendChild(tagSpan);
+
+  const lastScan = s.last_scan_time ? new Date(s.last_scan_time) : null;
+  document.getElementById("card-scan-status").innerText =
+    lastScan ? "已完成" : "尚未掃描";
+  if (s.next_scan_eta_hours != null) {
+    document.getElementById("card-scan-next").innerText =
+      `下次預計掃描：約 ${s.next_scan_eta_hours} 小時後`;
+  }
+}
+
+// 頁面載入時呼叫
+loadDashboard().catch(err => {
+  console.error(err);
+  alert("載入 dashboard 資料失敗，請檢查 API 是否啟動。");
+});
+</script>
+</body>
+</html>

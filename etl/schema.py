@@ -19,7 +19,8 @@ class Device(Base):
     location = Column(String)             # 放在哪裡（實驗室、教室）
     criticality = Column(String, default="medium")  # high / medium / low
     status = Column(String, default="unknown")      # online / warning / critical / unknown
-
+    # CPE URI，例如：cpe:2.3:o:dlink:dir-850l_firmware:1.21:*:*:*:*:*:*:*
+    cpe = Column(String(255), nullable=True, comment="設備對應的 CPE URI")
     # 最近一次掃描的風險資訊（給 dashboard 用）
     last_risk_score = Column(Float, default=0.0)      # 0–100 分
     last_risk_level = Column(String, default="none")  # high / medium / low / none
@@ -29,6 +30,8 @@ class Device(Base):
         DateTime,
         default=datetime.utcnow,
         onupdate=datetime.utcnow,
+    
+
     )
 
     scans = relationship("ScanTask", back_populates="device")

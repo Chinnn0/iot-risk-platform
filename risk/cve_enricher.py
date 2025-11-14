@@ -14,9 +14,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from .cve_client import search_cves, cvss_to_severity
+from .cve_client import search_cves, cvss_to_severity, search_cves_by_cpe
 
 
 # 針對你目前有的幾種 IoT 弱點，先設計對應的關鍵字
@@ -117,6 +117,38 @@ def _build_keyword_from_finding(finding: Any, device_info: Dict[str, Any]) -> st
         base += f" {device_type}"
     return base
 
+def _build_cve_vulns_from_cpe(
+    device_cpe: str,
+    attach_port: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """
+    透過 CPE URI 從 NVD 撈 CVE，包裝成 Vulnerability dict。
+    attach_port: 如果想把這些 CVE 掛在某個 port (例如 80)，就傳進來；
+                 不然就用 None，表示「設備層級」弱點。
+    """
+    cve_items = search_cves_by_cpe(device_cpe, max_results=10)
+    results: List[Dict[str, Any]] = []
+
+    for item in cve_items:
+        sev = cvss_to_severity(item.get("cvss_base"))
+        results.append(
+            {
+                "severity": sev,
+                "category": "CVE_CPE",   # 跟一般 CVE 做個區分（可選）
+                "port": attach_port,     # 想掛在哪個 port 就塞哪個，不想就用 None
+                "service": "firmware",
+                "description": item.get("description") or "",
+                "suggestion": "依設備廠商公告更新韌體或套用官方修補。",
+                "cve_id": item.get("cve_id"),
+                "cvss_base_score": item.get("cvss_base"),
+                "source": "NVD_CPE",
+            }
+        )
+
+    print(
+        f"【DEBUG】CPE enrichment - 由 CPE {device_cpe} 產生 {len(results)} 筆 CVE_CPE 弱點"
+    )
+    return results
 
 def _build_cve_vulns_from_nvd(
     finding: Any,
@@ -207,6 +239,20 @@ def enrich_findings_with_cves(
       讓 app.py 去建立 Vulnerability(row)。
     """
     cve_vulns: List[Dict[str, Any]] = []
+
+    # 先處理「整台設備的 CPE」對應的 CVE（設備層級）
+    device_cpe = (device_info.get("cpe") or "").strip()
+    if device_cpe:
+        # 如果想把這些 CVE 掛在 HTTP port，可以先找一個 http port：
+        http_port = None
+        for f in findings:
+            svc = (getattr(f, "service", "") or "").lower()
+            if svc in ("http", "https"):
+                http_port = getattr(f, "port", None)
+                break
+
+        cpe_cves = _build_cve_vulns_from_cpe(device_cpe, attach_port=http_port)
+        cve_vulns.extend(cpe_cves)
 
     for f in findings:
         cat = getattr(f, "category", "")

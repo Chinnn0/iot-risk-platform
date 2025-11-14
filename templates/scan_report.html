@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>IoT 資安風險評估報告 - {{ device.name }} (Scan #{{ scan.id }})</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 24px;
+      background: #f5f5f7;
+      color: #111827;
+    }
+    h1, h2, h3 {
+      margin: 0 0 0.6rem;
+    }
+    .page {
+      max-width: 1180px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 24px 28px;
+      border-radius: 16px;
+      box-shadow: 0 18px 45px rgba(15,23,42,0.08);
+    }
+    .subtle {
+      font-size: 0.8rem;
+      color: #6b7280;
+    }
+    .layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 12px 14px;
+      flex: 1 1 220px;
+      border: 1px solid #e5e7eb;
+    }
+    .card h3 {
+      font-size: 0.9rem;
+      margin-bottom: 0.3rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .pill-critical { background: #fee2e2; color: #b91c1c; }
+    .pill-high     { background: #ffedd5; color: #c2410c; }
+    .pill-medium   { background: #fef9c3; color: #92400e; }
+    .pill-low      { background: #dcfce7; color: #166534; }
+    .pill-none     { background: #e5e7eb; color: #374151; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: top;
+    }
+    th {
+      background: #f9fafb;
+      text-align: left;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tr:nth-child(even) {
+      background: #fdfdfd;
+    }
+    tr.sev-critical { background: #fef2f2; }
+    tr.sev-high     { background: #fff7ed; }
+    tr.sev-medium   { background: #fffbeb; }
+    tr.sev-low      { background: #f0fdf4; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      background: #e5e7eb;
+      color: #374151;
+    }
+    .meta {
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- 標題 -->
+  <header>
+    <h1>IoT 設備資安風險評估報告</h1>
+    <div class="subtle">
+      掃描設備：{{ device.name }}（{{ device.ip_address }}） · Scan #{{ scan.id }} · 產生時間：{{ scan.finished_at }}
+    </div>
+  </header>
+
+  <!-- 基本資訊 & 風險摘要：對應「事前規劃／風險分析」 -->
+  <section class="layout" style="margin-top: 16px;">
+    <div class="card">
+      <h3>設備基本資訊（設備盤點）</h3>
+      <div>名稱：{{ device.name }}</div>
+      <div>IP：{{ device.ip_address }}</div>
+      <div>類型：{{ device.device_type or "未填寫" }}</div>
+      <div>用途／位置：{{ device.location or "未填寫" }}</div>
+      <div>業務重要性：
+        {% set crit = (device.criticality or "medium")|lower %}
+        <span class="pill pill-{{ crit if crit in ["critical","high","medium","low"] else "medium" }}">
+          {{ {"critical":"極高","high":"高","medium":"中","low":"低"}[crit] if crit in ["critical","high","medium","low"] else device.criticality }}
+        </span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>本次掃描風險摘要（風險分級）</h3>
+      <div>掃描型態：{{ scan.scan_type or "network" }}</div>
+      <div>風險分數：{{ "%.1f"|format(scan.risk_score or 0) }} / 100</div>
+      <div>
+        整體風險等級：
+        {% set lvl = (scan.risk_level or "none")|lower %}
+        <span class="pill pill-{{ lvl if lvl in ["critical","high","medium","low","none"] else "medium" }}">
+          {{ lvl|upper }}
+        </span>
+      </div>
+      <div style="margin-top:4px;">
+        弱點統計：
+        Critical {{ stats.critical or 0 }}、High {{ stats.high or 0 }}、
+        Medium {{ stats.medium or 0 }}、Low {{ stats.low or 0 }}
+      </div>
+      <div class="meta" style="margin-top:4px;">
+        （依 CVSS 及設備重要性綜合計算）
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>評估階段與活動</h3>
+      <ul style="padding-left: 18px; margin: 0; font-size:0.8rem;">
+        <li><strong>事前規劃：</strong>設備盤點、重要度標註</li>
+        <li><strong>事中維運：</strong>弱點掃描{% if stats.has_pentest %}、滲透測試{% endif %}、比對 CVE/NVD</li>
+        <li><strong>事後改善：</strong>依風險等級排程修補、追蹤缺失與報告</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 詳細弱點清單：對應「威脅建模、弱點掃描、滲透測試、比對漏洞資料庫、風險分級、修補建議」 -->
+  <section style="margin-top: 16px;">
+    <h2>弱點列表與修補建議</h2>
+    <div class="subtle">
+      每一列代表一個弱點項目，包含對應的威脅情境、CVE 與 CVSS 分數、風險等級與修補建議，可作為後續滲透測試與缺失追蹤的依據。
+    </div>
+
+    <table>
+      <thead>
+      <tr>
+        <th>#</th>
+        <th>服務 / Port（攻擊面）</th>
+        <th>弱點類型</th>
+        <th style="width:26%;">威脅情境 / 漏洞說明</th>
+        <th>CVE ID</th>
+        <th>CVSS 基礎分數</th>
+        <th>風險等級</th>
+        <th>偵測方式 / 來源</th>
+        <th style="width:26%;">修補建議</th>
+      </tr>
+      </thead>
+      <tbody>
+      {% for v in vulns %}
+        {% set sev = (v.severity or "medium")|lower %}
+        <tr class="sev-{{ sev if sev in ["critical","high","medium","low"] else "medium" }}">
+          <td>{{ loop.index }}</td>
+          <td>
+            {% if v.port %}Port {{ v.port }}{% else %}-{% endif %}
+            {% if v.service %}
+              <div class="meta">{{ v.service }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {{ v.category or "-" }}
+          </td>
+          <td>
+            {{ v.description or "-" }}
+            {% if v.evidence %}
+              <div class="meta">證據：{{ v.evidence }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {{ v.cve_id or "-" }}
+          </td>
+          <td>
+            {% if v.cvss_base_score is not none %}
+              {{ "%.1f"|format(v.cvss_base_score) }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge">
+              {{ sev|upper }}
+            </span>
+          </td>
+          <td>
+            {% if v.source %}
+              {{ v.source }}
+            {% else %}
+              弱點掃描
+            {% endif %}
+          </td>
+          <td>
+            {{ v.suggestion or "-" }}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+</div>
+</body>
+</html>
