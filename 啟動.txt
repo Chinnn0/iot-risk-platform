@@ -13,3 +13,11 @@ $env:OPENAI_API_KEY =  "sk-proj-Htb9rb-O3oa7gPKfqXOxrLhZuxEhbxxwJgyEylj05ORFrmYn
   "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",
   "User"
 )
+
+# 假 Telnet 在 23
+sudo nc -lk -p 23 >/dev/null 2>&1 &
+sudo ss -tulnp | egrep ':80|:443|:23|:554|:1883'
+sudo systemctl stop mosquitto
+
+
+nmap -n -sT -Pn --disable-arp-ping -p 80,443,23,554,1883 192.168.50.24

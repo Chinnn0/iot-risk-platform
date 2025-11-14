@@ -1,12 +1,6 @@
 from datetime import datetime
 from sqlalchemy import (
-    Column,
-    Integer,
-    String,
-    Float,
-    DateTime,
-    ForeignKey,
-    Text,
+    Column, Integer, String, Float, DateTime, ForeignKey, Text
 )
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -26,7 +20,8 @@ class Device(Base):
     criticality = Column(String, default="medium")  # high / medium / low
     status = Column(String, default="unknown")      # online / warning / critical / unknown
 
-    last_risk_score = Column(Float, default=0.0)    # 0–100 分
+    # 最近一次掃描的風險資訊（給 dashboard 用）
+    last_risk_score = Column(Float, default=0.0)      # 0–100 分
     last_risk_level = Column(String, default="none")  # high / medium / low / none
 
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -44,32 +39,37 @@ class ScanTask(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     device_id = Column(Integer, ForeignKey("devices.id"))
-    scan_type = Column(String, default="quick")  # quick / full ...
+    scan_type = Column(String(50))
     started_at = Column(DateTime, default=datetime.utcnow)
-    finished_at = Column(DateTime)
-    status = Column(String, default="completed")  # running / completed / failed
+    finished_at = Column(DateTime, nullable=True)
+    status = Column(String(20), default="pending")  # pending / running / completed / failed
 
-    risk_score = Column(Float, default=0.0)
-    risk_level = Column(String, default="none")   # high / medium / low / none
+    # 開啟的 port 數量
+    total_open_ports = Column(Integer, default=0)
 
+    # 風險分數與統計
+    risk_score = Column(Float, nullable=True)        # 0–100
+    risk_level = Column(String(20), nullable=True)   # high / medium / low / none
     vuln_critical = Column(Integer, default=0)
     vuln_high = Column(Integer, default=0)
     vuln_medium = Column(Integer, default=0)
     vuln_low = Column(Integer, default=0)
 
-    total_open_ports = Column(Integer, default=0)
+    # 處理狀態（人工處理）
+    handling_status = Column(String(20), default="unhandled")  # unhandled / in_progress / resolved / accepted
+    handled_by = Column(String(100), nullable=True)
+    handled_note = Column(Text, nullable=True)
+    handled_at = Column(DateTime, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
 
     device = relationship("Device", back_populates="scans")
     vulnerabilities = relationship("Vulnerability", back_populates="scan")
-        # 事件處理流程相關欄位
-    handling_status = Column(
-        String,
-        default="unhandled",
-    )  # unhandled / in_progress / resolved / accepted
-
-    handled_by = Column(String, nullable=True)       # 誰負責處理（可選填）
-    handled_note = Column(Text, nullable=True)       # 處理說明或備註
-    handled_at = Column(DateTime, nullable=True)     # 標記為 resolved/accepted 的時間點
 
 
 class Vulnerability(Base):
@@ -79,17 +79,29 @@ class Vulnerability(Base):
     scan_id = Column(Integer, ForeignKey("scan_tasks.id"))
     device_id = Column(Integer, ForeignKey("devices.id"))
 
+    # 基本嚴重度資訊
     severity = Column(String, default="medium")  # critical / high / medium / low
-    category = Column(String)                    # ex: HTTP_HTTPS, TLS_WEAK, TELNET_OPEN
+    category = Column(String)                    # ex: HTTP_HTTPS, TLS_WEAK, TELNET_OPEN, CVE
+
+    # 目標服務
     port = Column(Integer, nullable=True)
     service = Column(String, nullable=True)
 
+    # 描述與建議
     description = Column(Text)
     evidence = Column(Text)
     suggestion = Column(Text)
 
+    # 🔹 新增：CVE / CVSS / 來源工具
+    cve_id = Column(String, nullable=True)            # 例如 "CVE-2019-0001"
+    cvss_base_score = Column(Float, nullable=True)    # 0~10，CVSS Base Score
+    source = Column(String, nullable=True)            # ex: "iot_rule", "cve_mapping", "openvas", "zap"
+    raw_data = Column(Text, nullable=True)            # 選擇性：存原始 JSON / XML 等
+
     scan = relationship("ScanTask", back_populates="vulnerabilities")
     device = relationship("Device")
+
+
 
 class AIReport(Base):
     __tablename__ = "ai_reports"
