@@ -1,12 +1,16 @@
-from datetime import datetime, timedelta
-from typing import Optional, Literal, List
+import os
 
-from fastapi import FastAPI, Depends, HTTPException, Response, Request
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Literal, List
+from zoneinfo import ZoneInfo
+
+from fastapi import FastAPI, Depends, HTTPException, Response, Request, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from collections import Counter
 from etl.database import SessionLocal  # 或你原本用的路徑
 from etl.schema import Device, ScanTask, Vulnerability  # 你的 ORM model
@@ -17,7 +21,7 @@ from risk.scoring import compute_risk
 from ai.report import build_text_report
 from scanner.engine import run_scan
 from risk.cve_enricher import enrich_findings_with_cves  # ★ 新增：CVE enrichment
-
+from risk.device_fingerprint import build_device_profile   # ★ 新增：設備指紋
 
 app = FastAPI(title="IoT Risk Platform")
 templates = Jinja2Templates(directory="templates")
@@ -85,6 +89,13 @@ class ScanHandlingUpdate(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+# ---------- 首頁導向 ----------
+# 讓使用者直接進入儀表板總覽頁
+@app.get("/", include_in_schema=False)
+def root_redirect():
+    """根路由導向至前端總覽頁，避免使用者看到空白頁或 API 說明。"""
+    return RedirectResponse(url="/ui/summary")
 
 
 # ---------- IoT 資安概論 / 說明 ----------
@@ -291,9 +302,12 @@ def run_device_scan(
         "device_type": device.device_type,
         "location": device.location,
         "criticality": device.criticality,
+        "os": device.os,
         "cpe": device.cpe,   # 🔹 新增這行
         }
-
+        # ★ 利用 open_ports + 上面資訊做設備指紋
+        profile = build_device_profile(device_info, open_ports)
+        device_info["device_profile"] = profile  # 傳給 cve_enricher 用
         cve_vuln_dicts = enrich_findings_with_cves(device_info, findings)
 
         for cv in cve_vuln_dicts:
@@ -621,16 +635,23 @@ def get_html_report(scan_id: int, request: Request, db: Session = Depends(get_db
 
     vulns = db.query(Vulnerability).filter(Vulnerability.scan_id == scan_id).all()
 
-    # 2) 做一點統計資料給模板用（風險分級統計）
-    sev_counts = Counter((v.severity or "medium").lower() for v in vulns)
+    # 依嚴重度排序：critical > high > medium > low
+    severity_order = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+    vulns_sorted = sorted(
+        vulns,
+        key=lambda v: severity_order.get((v.severity or "medium").lower(), 0),
+        reverse=True,
+    )
+
+    # 2) 做統計資料（用排序後的列表也可以）
+    sev_counts = Counter((v.severity or "medium").lower() for v in vulns_sorted)
     stats = {
-        "total": len(vulns),
+        "total": len(vulns_sorted),
         "critical": sev_counts.get("critical", 0),
         "high": sev_counts.get("high", 0),
         "medium": sev_counts.get("medium", 0),
         "low": sev_counts.get("low", 0),
-        # 之後如果有專門標示滲透測試來源可以改判斷
-        "has_pentest": any((v.source or "").startswith("pentest") for v in vulns),
+        "has_pentest": any((v.source or "").startswith("pentest") for v in vulns_sorted),
     }
 
     # 3) 渲染 templates/scan_report.html
@@ -641,10 +662,204 @@ def get_html_report(scan_id: int, request: Request, db: Session = Depends(get_db
             "device": device,
             "scan": scan,
             "stats": stats,
-            "vulns": vulns,
+            "vulns": vulns_sorted,
         },
     )
+
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard_page(request: Request):
     return templates.TemplateResponse("dashboard.html", {"request": request})
+
+
+
+"""
+此模組定義了一個最小化的 FastAPI 應用程序，其中包含一個用於產生給定掃描的官方物聯網風險評估報告的端點。
+當呼叫此端點時，應用程式會透過 `tools/official_report_generator.py` 中
+定義的 `get_scan_context` 函數從資料庫中取得上下文數據，
+然後使用位於 `templates/` 目錄中的 Jinja2 範本渲染 HTML 報表。
+如果可選的依賴項 `weasyprint` 可用，應用程式也可以選擇將該 HTML 轉換為 PDF。
+要在本地運行此應用程序，請執行：
+uvicorn api.app:app --reload
+有關如何從資料庫組裝上下文的詳細信息，請參閱 `tools/official_report_generator.py` 模組。
+報表模板儲存在 `templates/risk_report_template.html` 中。
+"""
+
+# 重複定義 FastAPI 實例會覆蓋前面的路由，這裡移除多餘的定義，統一使用頂部宣告的 app
+
+
+@app.get("/scans/{scan_id}/official-report")
+async def official_report(
+    scan_id: int,
+    format: str = Query(
+        default="html",
+        pattern="^(html|pdf)$",
+        description="Desired output format: 'html' or 'pdf'",
+    ),
+):
+    try:
+        from tools.official_report_generator import (  # type: ignore
+            get_scan_context,
+            render_report,
+        )
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Report generation module could not be imported: {exc}",
+        ) from exc
+
+    tmp_dir = os.path.abspath(os.path.join(os.getcwd(), "tmp_reports"))
+    os.makedirs(tmp_dir, exist_ok=True)
+
+    html_filename = os.path.join(tmp_dir, f"report_{scan_id}.html")
+    pdf_filename = os.path.join(tmp_dir, f"report_{scan_id}.pdf")
+
+    try:
+        context = get_scan_context(scan_id)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Unable to generate report for scan {scan_id}: {exc}",
+        ) from exc
+
+    # ---- 這段是新加的：把日期都轉成台灣時間字串 ----
+    tz_tw = ZoneInfo("Asia/Taipei")
+
+    def to_tw_string(value):
+        if value is None:
+            return None
+
+        # 先把 value 轉成 datetime
+        if isinstance(value, datetime):
+            dt = value
+        else:
+            s = str(value)
+            try:
+                if s.endswith("Z"):
+                    dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+                else:
+                    dt = datetime.fromisoformat(s)
+            except Exception:
+                # 解析失敗就直接回傳原字串
+                return s
+
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+
+        return dt.astimezone(tz_tw).strftime("%Y/%m/%d %H:%M:%S")
+
+    # 保留原本的欄位，同時增加 *_tw 供模板使用
+    context["date_tw"] = to_tw_string(context.get("date", datetime.utcnow()))
+    context["scan_date_tw"] = to_tw_string(context.get("scan_date"))
+
+    # ---- 繼續原本流程 ----
+    try:
+        generated_html, generated_pdf = render_report(
+            context,
+            template_name="risk_report_template.html",
+            output_html=html_filename,
+            output_pdf=pdf_filename,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error rendering report: {exc}",
+        ) from exc
+
+    if format == "pdf" and generated_pdf is not None and os.path.exists(generated_pdf):
+        return FileResponse(
+            generated_pdf,
+            media_type="application/pdf",
+            filename=os.path.basename(generated_pdf),
+        )
+    return FileResponse(
+        generated_html,
+        media_type="text/html",
+        filename=os.path.basename(generated_html),
+    )
+
+
+# ---------- 前端頁面路由 ----------
+# 為了使「總覽、設備管理、掃描歷史、報告下載、威脅建模、風險分析」分別呈現於不同頁面，
+# 在 /ui 前綴下新增多個 HTML 路由。這些路由僅渲染模板，實際資料將由各模板內的
+# JavaScript 透過 API 端點（例如 /dashboard/summary、/devices、/scans）取得。
+
+@app.get("/ui/summary", response_class=HTMLResponse)
+def ui_summary(request: Request):
+    """儀表板總覽頁：顯示 KPI 數據與 Top 5 高風險設備。"""
+    return templates.TemplateResponse("summary.html", {"request": request})
+
+
+@app.get("/ui/devices", response_class=HTMLResponse)
+def ui_devices(request: Request):
+    """設備管理頁：列出所有設備並提供新增、掃描、刪除功能。"""
+    return templates.TemplateResponse("devices.html", {"request": request})
+
+
+@app.get("/ui/scans", response_class=HTMLResponse)
+def ui_scans(request: Request):
+    """掃描歷史頁：顯示最近掃描任務與其風險分數、報告連結。"""
+    return templates.TemplateResponse("scans.html", {"request": request})
+
+
+@app.get("/ui/reports", response_class=HTMLResponse)
+def ui_reports(request: Request):
+    """報告下載頁：列出掃描報告下載連結。"""
+    return templates.TemplateResponse("reports.html", {"request": request})
+
+@app.get("/ui/scan", response_class=HTMLResponse)
+def ui_scan(request: Request):
+    """
+    弱點掃描頁：可選擇設備、啟動掃描並即時看到結果。
+    """
+    return templates.TemplateResponse("scan.html", {"request": request})
+
+
+
+# 移除威脅建模頁，改為在風險分析中納入簡易威脅評估
+
+@app.get("/risk-analysis/summary")
+def risk_analysis_summary(db: Session = Depends(get_db)):
+    """
+    提供風險分析的概要統計，包括弱點總數、嚴重度分布以及各類別弱點數量。
+
+    回傳格式範例：
+    {
+        "total_vulnerabilities": 20,
+        "severity_counts": {"critical": 3, "high": 6, "medium": 8, "low": 3},
+        "category_counts": [
+            {"category": "TELNET_OPEN", "count": 2},
+            {"category": "HTTP_NO_TLS", "count": 3},
+            ...
+        ]
+    }
+    """
+    vulns = db.query(Vulnerability).all()
+    total = len(vulns)
+    # 初始化嚴重度計數
+    severity_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    category_counts: dict[str, int] = {}
+    for v in vulns:
+        sev = (v.severity or "medium").lower()
+        if sev in severity_counts:
+            severity_counts[sev] += 1
+        else:
+            # 將未知嚴重度歸類為 medium
+            severity_counts["medium"] += 1
+        cat = v.category or "未知類別"
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+    category_list = [
+        {"category": cat, "count": cnt}
+        for cat, cnt in sorted(category_counts.items(), key=lambda x: (-x[1], x[0]))
+    ]
+    return {
+        "total_vulnerabilities": total,
+        "severity_counts": severity_counts,
+        "category_counts": category_list,
+    }
+
+
+@app.get("/ui/risk", response_class=HTMLResponse)
+def ui_risk(request: Request):
+    """風險分析頁：說明風險矩陣與改善建議。"""
+    return templates.TemplateResponse("risk.html", {"request": request})

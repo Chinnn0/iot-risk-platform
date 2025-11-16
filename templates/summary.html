@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title> IoT 資安風險平台 - 總覽</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 20px;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    nav.nav a {
+      margin-right: 20px;
+      text-decoration: none;
+      color: #1976D2;
+      font-weight: bold;
+      padding: 6px 0;
+    }
+    nav.nav a:hover { text-decoration: underline; }
+    .container { padding: 20px; }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+      color: #0D47A1;
+    }
+    .kpi-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .kpi-card {
+      flex: 1 1 150px;
+      background: #f3f7fc;
+      border-radius: 8px;
+      padding: 15px;
+      text-align: center;
+    }
+    .kpi-card h3 {
+      margin: 0;
+      font-size: 14px;
+      color: #0D47A1;
+    }
+    .kpi-card p {
+      margin: 5px 0 0;
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .status-high { color: #d32f2f; font-weight: bold; }
+    .status-medium { color: #f57c00; font-weight: bold; }
+    .status-low { color: #388e3c; font-weight: bold; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+    th { background: #f3f7fc; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1> IoT 資安風險平台</h1>
+  </header>
+  <nav class="nav">
+    <a href="/ui/summary">總覽</a>
+    <a href="/ui/devices">設備管理</a>
+    <a href="/ui/scan">弱點掃描</a>
+    <a href="/ui/scans">掃描歷史</a>
+    <a href="/ui/reports">報告下載</a>
+    <a href="/ui/risk">風險分析</a>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h2>儀表板總覽</h2>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <h3>設備總數</h3>
+          <p id="total-devices">-</p>
+        </div>
+        <div class="kpi-card">
+          <h3>高風險設備</h3>
+          <p id="critical-devices" class="status-high">-</p>
+        </div>
+        <div class="kpi-card">
+          <h3>中風險設備</h3>
+          <p id="warning-devices" class="status-medium">-</p>
+        </div>
+        <div class="kpi-card">
+          <h3>低風險設備</h3>
+          <p id="low-devices" class="status-low">-</p>
+        </div>
+        <div class="kpi-card">
+          <h3>未掃描設備</h3>
+          <p id="never-scanned">-</p>
+        </div>
+        <div class="kpi-card" style="flex: 1 1 200px;">
+          <h3>最近掃描完成</h3>
+          <p id="last-scan-time">-</p>
+        </div>
+      </div>
+      <div style="margin-top: 20px;">
+        <h3>高風險設備 (Top 5)</h3>
+        <table>
+          <thead>
+            <tr><th>名稱</th><th>IP</th><th>風險分數</th><th>風險等級</th></tr>
+          </thead>
+          <tbody id="top-devices-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    function riskClass(level) {
+      if (!level) return '';
+      switch (level.toLowerCase()) {
+        case 'high': return 'status-high';
+        case 'medium': return 'status-medium';
+        case 'low': return 'status-low';
+        default: return '';
+      }
+    }
+    function parseUtcToDate(value) {
+    if (!value) return null;
+    const s = value.endsWith('Z') ? value : value + 'Z';
+    return new Date(s);
+    }
+
+    async function loadSummary() {
+      try {
+        const res = await fetch('/dashboard/summary');
+        const data = await res.json();
+        document.getElementById('total-devices').textContent = data.total_devices;
+        document.getElementById('critical-devices').textContent = data.critical_devices;
+        document.getElementById('warning-devices').textContent = data.warning_devices;
+        document.getElementById('low-devices').textContent = data.low_devices;
+        document.getElementById('never-scanned').textContent = data.never_scanned;
+        const lastScanDate = parseUtcToDate(data.last_scan_time);
+        document.getElementById('last-scan-time').textContent =
+          lastScanDate
+            ? lastScanDate.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' })
+            : '-';
+        // Populate top devices
+        const tbody = document.getElementById('top-devices-body');
+        tbody.innerHTML = '';
+        (data.top_devices || []).forEach(dev => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${dev.name}</td>
+            <td>${dev.ip_address}</td>
+            <td>${dev.last_risk_score !== null && dev.last_risk_score !== undefined ? dev.last_risk_score.toFixed(1) : '-'}</td>
+            <td class="${riskClass(dev.last_risk_level)}">${dev.last_risk_level || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadSummary);
+  </script>
+</body>
+</html>

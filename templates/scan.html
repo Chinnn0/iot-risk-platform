@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>IoT 資安風險平台 - 弱點掃描</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 20px;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    nav.nav a {
+      margin-right: 20px;
+      text-decoration: none;
+      color: #1976D2;
+      font-weight: bold;
+      padding: 6px 0;
+    }
+    nav.nav a:hover { text-decoration: underline; }
+
+    .container {
+      padding: 20px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      padding: 20px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+      color: #0D47A1;
+    }
+    .card h3 {
+      margin-top: 0;
+      font-size: 16px;
+      color: #0D47A1;
+    }
+    .subtext {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+    th {
+      background: #f3f7fc;
+      font-weight: bold;
+    }
+    tr.selectable:hover {
+      background-color: #e3f2fd;
+      cursor: pointer;
+    }
+    tr.selected-row {
+      background-color: #bbdefb;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: 4px;
+      border: none;
+      background-color: #1976D2;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+      margin-right: 8px;
+    }
+    button:disabled {
+      background-color: #b0bec5;
+      cursor: not-allowed;
+    }
+    button.secondary {
+      background-color: #e0e0e0;
+      color: #333;
+    }
+
+    .status-high { color: #d32f2f; font-weight: bold; }
+    .status-medium { color: #f57c00; font-weight: bold; }
+    .status-low { color: #388e3c; font-weight: bold; }
+
+    /* 掃描動畫 */
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #e3f2fd;
+      border-top-color: #1976D2;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 10px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .scan-status-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-left: 6px;
+      color: #fff;
+    }
+    .badge-running { background-color: #0288d1; }
+    .badge-completed { background-color: #2e7d32; }
+    .badge-failed { background-color: #c62828; }
+
+    .result-section {
+      margin-top: 10px;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+      font-size: 14px;
+    }
+    .result-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .result-item {
+      min-width: 160px;
+    }
+    .hint {
+      font-size: 12px;
+      color: #777;
+      margin-top: 4px;
+    }
+    .ports-table {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>IoT 資安風險平台</h1>
+  </header>
+
+  <nav class="nav">
+    <a href="/ui/summary">總覽</a>
+    <a href="/ui/devices">設備管理</a>
+    <a href="/ui/scan">弱點掃描</a>
+    <a href="/ui/scans">掃描歷史</a>
+    <a href="/ui/reports">報告下載</a>
+    <a href="/ui/risk">風險分析</a>
+  </nav>
+
+  <div class="container">
+    <div class="layout">
+      <!-- 左側：設備選擇與操作 -->
+      <div class="card">
+        <h2>弱點掃描</h2>
+        <p class="subtext">
+          選擇要掃描的設備，啟動弱點掃描。掃描期間會顯示動畫，完成後在右側呈現風險分數與開放服務。
+        </p>
+
+        <h3>選擇設備</h3>
+        <p class="subtext">點選表格行即可選取設備，列表特別加大方便操作。</p>
+        <div style="overflow-x:auto; max-height: 320px; border: 1px solid #e0e0e0; border-radius: 6px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:40px;">選取</th>
+                <th>ID</th>
+                <th>名稱</th>
+                <th>IP</th>
+                <th>類型</th>
+                <th>風險等級</th>
+              </tr>
+            </thead>
+            <tbody id="device-list-body"></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button id="btn-start-scan" disabled>開始掃描</button>
+          <button class="secondary" onclick="goToHistory()">查看掃描歷史</button>
+        </div>
+        <p class="hint">提示：你也可以從「設備管理」頁面點擊「掃描」，會自動帶入該設備到此頁。</p>
+      </div>
+
+      <!-- 右側：掃描狀態與結果 -->
+      <div class="card">
+        <h2>掃描狀態與結果</h2>
+        <div id="scan-status-block">
+          <p>尚未開始掃描，請先選取左側的設備並按下「開始掃描」。</p>
+        </div>
+        <div id="scan-result-block" class="result-section" style="display:none;">
+          <h3>本次掃描結果</h3>
+          <div class="result-grid">
+            <div class="result-item">
+              風險分數：<span id="result-score">-</span>
+            </div>
+            <div class="result-item">
+              風險等級：<span id="result-level">-</span>
+            </div>
+            <div class="result-item">
+              弱點數量：<span id="result-count">-</span>
+            </div>
+            <div class="result-item">
+              開放 Port 數：<span id="result-openport-count">-</span>
+            </div>
+          </div>
+          <p class="hint" id="result-report-link" style="margin-top:8px;"></p>
+
+          <h3 style="margin-top: 16px;">本次掃描開放服務</h3>
+          <div class="ports-table">
+            <table>
+              <thead>
+                <tr><th>Port</th><th>服務</th></tr>
+              </thead>
+              <tbody id="ports-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+    let devicesCache = [];
+    let selectedDeviceId = null;
+    let isScanning = false;
+
+    function riskClass(level) {
+      if (!level) return '';
+      switch ((level || '').toLowerCase()) {
+        case 'high': return 'status-high';
+        case 'medium': return 'status-medium';
+        case 'low': return 'status-low';
+        default: return '';
+      }
+    }
+
+    function goToHistory() {
+      window.location.href = '/ui/scans';
+    }
+
+    function selectDeviceRow(id) {
+      selectedDeviceId = id;
+      const rows = document.querySelectorAll('#device-list-body tr');
+      rows.forEach(row => {
+        if (Number(row.dataset.id) === id) {
+          row.classList.add('selected-row');
+          const radio = row.querySelector('input[type=\"radio\"]');
+          if (radio) radio.checked = true;
+        } else {
+          row.classList.remove('selected-row');
+          const radio = row.querySelector('input[type=\"radio\"]');
+          if (radio) radio.checked = false;
+        }
+      });
+      const btn = document.getElementById('btn-start-scan');
+      btn.disabled = !selectedDeviceId || isScanning;
+    }
+
+    async function loadDevices() {
+      try {
+        const res = await fetch('/devices');
+        const devices = await res.json();
+        devicesCache = devices;
+        const tbody = document.getElementById('device-list-body');
+        tbody.innerHTML = '';
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const preselectId = urlParams.get('device_id') ? Number(urlParams.get('device_id')) : null;
+
+        devices.forEach(dev => {
+          const tr = document.createElement('tr');
+          tr.classList.add('selectable');
+          tr.dataset.id = dev.id;
+          tr.onclick = () => selectDeviceRow(dev.id);
+
+          tr.innerHTML = `
+            <td><input type=\"radio\" name=\"device-radio\" /></td>
+            <td>${dev.id}</td>
+            <td>${dev.name}</td>
+            <td>${dev.ip_address}</td>
+            <td>${dev.device_type || '-'}</td>
+            <td class=\"${riskClass(dev.last_risk_level)}\">${dev.last_risk_level || '-'}</td>
+          `;
+          tbody.appendChild(tr);
+
+          if (preselectId && dev.id === preselectId) {
+            // 頁面載入時預選從設備管理傳進來的設備
+            setTimeout(() => selectDeviceRow(dev.id), 0);
+          }
+        });
+
+      } catch (err) {
+        console.error(err);
+        alert('載入設備列表時發生錯誤');
+      }
+    }
+
+    function showScanningStatus() {
+      const block = document.getElementById('scan-status-block');
+      block.innerHTML = `
+        <div class=\"scan-status-row\">
+          <div class=\"spinner\"></div>
+          <div>
+            <div>正在對設備 ID ${selectedDeviceId} 進行弱點掃描...</div>
+            <div class=\"hint\">此步驟可能需要數十秒，請勿關閉此頁面。</div>
+          </div>
+        </div>
+      `;
+      document.getElementById('scan-result-block').style.display = 'none';
+    }
+
+    function showScanFinishedStatus(success, msg) {
+      const block = document.getElementById('scan-status-block');
+      if (!success) {
+        block.innerHTML = `
+          <div class=\"scan-status-row\">
+            <div class=\"status-badge badge-failed\">失敗</div>
+            <div style=\"margin-left:8px;\">${msg || '掃描失敗，請稍後再試。'}</div>
+          </div>
+        `;
+      } else {
+        block.innerHTML = `
+          <div class=\"scan-status-row\">
+            <div class=\"status-badge badge-completed\">完成</div>
+            <div style=\"margin-left:8px;\">掃描已完成，可查看下方結果與報告連結。</div>
+          </div>
+        `;
+      }
+    }
+
+    async function startScan() {
+      if (!selectedDeviceId || isScanning) return;
+
+      if (!confirm('啟動掃描可能需要一段時間，確定要繼續嗎？')) {
+        return;
+      }
+
+      isScanning = true;
+      document.getElementById('btn-start-scan').disabled = true;
+      showScanningStatus();
+
+      try {
+        const res = await fetch(`/devices/${selectedDeviceId}/scan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scan_type: 'full' })
+        });
+
+        if (!res.ok) {
+          let msg = '掃描失敗';
+          try {
+            const data = await res.json();
+            if (data.detail) msg = data.detail;
+          } catch (_) {}
+          showScanFinishedStatus(false, msg);
+          isScanning = false;
+          document.getElementById('btn-start-scan').disabled = !selectedDeviceId;
+          return;
+        }
+
+        const data = await res.json();
+        showScanFinishedStatus(true);
+
+        // 更新結果區塊
+        document.getElementById('scan-result-block').style.display = 'block';
+        document.getElementById('result-score').textContent =
+          (data.risk_score !== undefined && data.risk_score !== null)
+            ? data.risk_score.toFixed(1)
+            : '-';
+        document.getElementById('result-level').textContent = data.risk_level || '-';
+        document.getElementById('result-count').textContent =
+          (data.vulnerability_count !== undefined && data.vulnerability_count !== null)
+            ? data.vulnerability_count
+            : '-';
+
+        const ports = Array.isArray(data.open_ports) ? data.open_ports : [];
+        document.getElementById('result-openport-count').textContent = ports.length;
+
+        const portsBody = document.getElementById('ports-body');
+        portsBody.innerHTML = '';
+        if (ports.length === 0) {
+          portsBody.innerHTML = '<tr><td colspan=\"2\">無開放的服務或無法取得資料。</td></tr>';
+        } else {
+          ports.forEach(p => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${p.port}</td><td>${p.service || '-'}</td>`;
+            portsBody.appendChild(tr);
+          });
+        }
+
+        const reportLink = document.getElementById('result-report-link');
+        if (data.scan_id) {
+          reportLink.innerHTML = `
+            可前往 <a href=\"/scans/${data.scan_id}/html-report\" target=\"_blank\">查看此掃描詳細報告</a>，
+            或在「掃描歷史」頁面下載正式報告。
+          `;
+        } else {
+          reportLink.textContent = '';
+        }
+
+        // 掃完後重新載入設備清單（更新風險等級）
+        loadDevices();
+
+      } catch (err) {
+        console.error(err);
+        showScanFinishedStatus(false, '掃描時發生錯誤，請稍後再試。');
+      } finally {
+        isScanning = false;
+        const btn = document.getElementById('btn-start-scan');
+        btn.disabled = !selectedDeviceId;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadDevices();
+      document.getElementById('btn-start-scan').addEventListener('click', startScan);
+    });
+  </script>
+</body>
+</html>

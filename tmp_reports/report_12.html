@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>IoT 資安風險評估報告</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 40px; color: #333; }
+h1 { color: #0D47A1; margin-bottom: 10px; }
+h2 { color: #0D47A1; margin-top: 30px; margin-bottom: 10px; }
+h3 { color: #1976D2; margin-top: 20px; margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+th, td { padding: 8px 12px; border-bottom: 1px solid #ddd; }
+th { background: #f3f7fc; text-align: left; }
+ul, ol { margin-left: 20px; }
+</style>
+</head>
+<body>
+<h1>IoT 資安風險評估報告</h1>
+<p>評估日期：2025/11/16 08:00:00</p>
+
+<h2>目錄</h2>
+<ol>
+  <li>一般資訊</li>
+  <li>風險評估流程</li>
+  <li>風險評估結果</li>
+  <li>建議與結論</li>
+</ol>
+
+<h2>一、一般資訊</h2>
+<table>
+<tr><th>目標設備</th><td>路由器</td></tr>
+<tr><th>掃描日期</th><td>2025/11/16 20:01:08</td></tr>
+<tr><th>掃描範圍</th><td>192.168.14.1</td></tr>
+<tr><th>掃描工具版本</th><td>IoT Risk Platform</td></tr>
+</table>
+
+<h2>二、風險評估流程</h2>
+
+<h3>2.1 資產識別</h3>
+<p>列出所有關鍵的資訊資產（伺服器、網路設備、應用程式及敏感資料等），以下表格為本次盤點到的資產清單：</p>
+<table>
+<tr><th>資產名稱</th><th>類型/用途</th><th>重要程度</th></tr>
+
+<tr><td>路由器</td><td>router</td><td>medium</td></tr>
+
+</table>
+
+<h3>2.2 威脅與脆弱性識別</h3>
+<p>依掃描結果，整理每項資產可能面臨的威脅及其對應的弱點。以下僅列出 CVE 名稱與概要，不包含冗長描述：</p>
+<table>
+<tr><th>資產</th><th>弱點類型</th><th>CVE 名稱</th><th>初步建議</th></tr>
+
+<tr><td>路由器</td><td>HTTP_AND_HTTPS</td><td></td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2021-41773</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>HTTP_MISSING_SECURITY_HEADERS</td><td></td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>HTTP_SENSITIVE_PATH_DISCOVERED</td><td></td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>HTTP_MISSING_SECURITY_HEADERS</td><td></td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>HTTP_SENSITIVE_PATH_DISCOVERED</td><td></td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2024-51978</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2020-9419</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2025-26202</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2020-9419</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+<tr><td>路由器</td><td>CVE</td><td>CVE-2025-26202</td><td>請依弱點類型套用對應的修補建議，優先處理高風險項目。</td></tr>
+
+</table>
+
+<h3>2.3 現有控制措施識別與評估</h3>
+<p>列出目前已部署的資安防護措施，例如防火牆、入侵偵測系統、加密機制等，並評估其有效性。</p>
+
+<h3>2.4 後果分析</h3>
+<p>評估發生資安事件時對營運可能造成的影響，例如財務損失、停機時間及聲譽損害。</p>
+
+<h3>2.5 風險等級評估</h3>
+<p>綜合威脅、弱點、控制措施及後果，使用風險矩陣將風險分為高、中、低等級，範例如下：</p>
+<table>
+<tr><th>影響程度 \ 機率</th><th>低</th><th>中</th><th>高</th></tr>
+<tr><th>低</th><td>低</td><td>低</td><td>中</td></tr>
+<tr><th>中</th><td>低</td><td>中</td><td>高</td></tr>
+<tr><th>高</th><td>中</td><td>高</td><td>高</td></tr>
+</table>
+
+<h3>2.6 控制措施制定</h3>
+<p>依風險等級提出建議的控制措施：</p>
+<ul>
+  <li><strong>高風險：</strong>立即修補弱點，更新韌體，關閉不必要服務，加強身份驗證與存取控制。</li>
+  <li><strong>中風險：</strong>規劃中期改善，強化組態設定，導入持續監控與檢測機制。</li>
+  <li><strong>低風險：</strong>持續追蹤，於後續維護時再納入改善。</li>
+</ul>
+
+<h3>2.7 殘餘風險確認</h3>
+<p>執行改善措施後，再次評估剩餘風險是否在可接受範圍內，若不符則持續循環改進。</p>
+
+<h2>三、風險評估結果</h2>
+<p>總結本次評估的重要結果與統計數據：</p>
+<table>
+<tr><th>項目</th><th>數值 / 說明</th></tr>
+<tr><td>掃描資產數量</td><td>1</td></tr>
+<tr><td>發現弱點總數</td><td>11</td></tr>
+<tr><td>高風險弱點</td><td>2</td></tr>
+<tr><td>中風險弱點</td><td>8</td></tr>
+<tr><td>低風險弱點</td><td>1</td></tr>
+</table>
+
+<h2>四、建議與結論</h2>
+<p>根據本次評估結果，提出以下建議：</p>
+<ul>
+  <li>針對高風險弱點立即採取修補措施並加強防護。</li>
+  <li>建立定期弱點掃描與設備盤點流程，保持資安現況更新。</li>
+  <li>推動資安教育訓練，提升人員對常見攻擊手法的認知與防範。</li>
+  <li>制定與演練資安事件應變計畫，提高組織面對突發事件的韌性。</li>
+</ul>
+
+<p style="margin-top:40px; font-size:12px; color:#666;">本報告由 IoT 資安風險評估系統自動生成，僅供參考，建議由專業人員進一步檢閱與補充。</p>
+</body>
+</html>

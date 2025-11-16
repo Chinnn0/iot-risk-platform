@@ -12,13 +12,15 @@ from typing import List, Dict, Optional
 
 # 示範用資料：可以換成你查到的實際 CVE
 _CVE_ENTRIES = [
+    # Telnet generic vulnerability
     {
         "match_service": "telnet",
-        "match_keyword": None,  # banner 不檢查
+        "match_keyword": None,
         "cve_id": "CVE-2019-0001",
         "cvss_base": 9.8,
         "title": "Telnet 服務可能允許未授權遠端存取。",
     },
+    # MQTT generic risks
     {
         "match_service": "mqtt",
         "match_keyword": None,
@@ -26,12 +28,53 @@ _CVE_ENTRIES = [
         "cvss_base": 6.8,
         "title": "MQTT 服務可能存在未加密或弱認證風險。",
     },
+    # RTSP streaming issues
     {
         "match_service": "rtsp",
         "match_keyword": None,
         "cve_id": "CVE-2018-1234",
         "cvss_base": 6.5,
         "title": "RTSP 影音串流服務可能導致影像竊聽。",
+    },
+    # FTP backdoor example (vsftpd 2.3.4)
+    {
+        "match_service": "ftp",
+        "match_keyword": None,
+        "cve_id": "CVE-2011-2523",
+        "cvss_base": 10.0,
+        "title": "vsftpd 2.3.4 存在後門，使遠端攻擊者取得 shell。",
+    },
+    # SMTP generic vulnerability (Exim remote exploitation)
+    {
+        "match_service": "smtp",
+        "match_keyword": None,
+        "cve_id": "CVE-2020-28017",
+        "cvss_base": 7.5,
+        "title": "SMTP 服務可能遭受遠端代碼執行攻擊（例如 Exim。",
+    },
+    # MySQL authentication bypass
+    {
+        "match_service": "mysql",
+        "match_keyword": None,
+        "cve_id": "CVE-2012-2122",
+        "cvss_base": 6.5,
+        "title": "MySQL 身份驗證繞過漏洞，允許任意使用者登入。",
+    },
+    # SSH outdated versions (placeholder)
+    {
+        "match_service": "ssh",
+        "match_keyword": None,
+        "cve_id": "CVE-2016-0777",
+        "cvss_base": 7.5,
+        "title": "舊版 OpenSSH 客戶端可導致私鑰洩漏。",
+    },
+    # Web server generic CVE placeholder
+    {
+        "match_service": "http",
+        "match_keyword": None,
+        "cve_id": "CVE-2021-41773",
+        "cvss_base": 7.5,
+        "title": "Apache HTTP Server 路徑遍歷與 RCE 弱點。",
     },
 ]
 

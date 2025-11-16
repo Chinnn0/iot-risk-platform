@@ -105,6 +105,31 @@ class Vulnerability(Base):
     device = relationship("Device")
 
 
+# 新增風險模型表，以存放各類風險類別的基礎分數與敘述。
+class RiskModel(Base):
+    """風險模型表。
+    每一行定義了一個風險類別、與該類別關聯的預設嚴重程度、
+    一個 0-10 分制的基礎評分、
+    一個用來調整風險貢獻的係數，以及一段易於理解的描述。
+    此表旨在由應用程式管理員管理；risk/scoring.py 中的評分邏輯
+    提供了一個預設映射，但如果此表中存在相應的條目，則會先參考該表。
+    """
+    __tablename__ = "risk_models"
+
+    id = Column(Integer, primary_key=True, index=True)
+    category = Column(String(100), unique=True, nullable=False)
+    severity = Column(String(20), nullable=False)
+    base_score = Column(Float, nullable=False)
+    coefficient = Column(Float, nullable=True)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )
+
+
 
 class AIReport(Base):
     __tablename__ = "ai_reports"

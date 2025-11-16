@@ -1,12 +1,31 @@
 import socket
 from typing import List, Tuple
 
+# We use absolute imports here because this project is not installed as
+# a package.  Relative imports (e.g. ``from .foo``) would fail when
+# executed directly.  The scanner modules live in the project root.
 from .models import OpenPort, Finding
 from risk.cve_mapping import find_cves, severity_from_cvss
-from . import mqtt_checks, http_checks, rtsp_checks
+
+# 這些檢查模組都在 scanner/ 底下，所以用相對匯入
+from . import mqtt_checks
+from . import http_checks
+from . import rtsp_checks
+from . import ftp_checks
+from . import smtp_checks
+from . import mysql_checks
+from . import identity_checks
+from . import firmware_checks
+from . import wifi_checks
+from . import cloud_checks
+from . import privacy_checks
+from . import physical_checks
+from . import ssh_checks
+
+
 
 # 針對 IoT 設備的「重點服務埠」
-IOT_PORTS = [
+IOT_PORTS: List[int] = [
     80,    # HTTP
     443,   # HTTPS
     23,    # Telnet
@@ -17,26 +36,36 @@ IOT_PORTS = [
     8883,  # MQTT over TLS
     8080,  # 常見 Web 管理介面
     8443,  # 常見 HTTPS 管理介面
+    9090,  # 其他 Web 管理介面
+    21,    # FTP
+    25,    # SMTP
+    3306,  # MySQL
+    2323,  # Telnet alternative
+    3389,  # RDP / Windows Remote Desktop
 ]
 
 
 def _tcp_scan_ports(target_ip: str, timeout: float = 1.5) -> List[OpenPort]:
     """
-    使用 TCP connect 方式逐一測試 IOT_PORTS，連得上就視為 open。
-    不透過 nmap，避免環境差異造成不穩定。
+    掃描 IOT_PORTS 中的每個埠並回傳開啟埠的列表。
+
+    此函式會對每個埠發出簡單的 TCP 連線，以判斷該埠是否可到達。
+    若連線成功，會根據埠號推測對應的服務名稱，並嘗試讀取一小段
+    服務端回應（banner）。若成功取得 banner，將其存入 OpenPort
+    物件，方便後續進行 CVE 對照與版本比對。
     """
     open_ports: List[OpenPort] = []
-
     for port in IOT_PORTS:
         try:
-            with socket.create_connection((target_ip, port), timeout=timeout):
-                # 這裡簡單猜一下常見 service 名稱，主要給 UI / 報告用
-                svc = None
+            with socket.create_connection((target_ip, port), timeout=timeout) as s:
+                svc: str | None = None
+                banner: str | None = None
+                # Determine service by port
                 if port in (80, 8080):
                     svc = "http"
-                elif port in (443, 8443):
+                elif port in (443, 8443, 9090):
                     svc = "https"
-                elif port == 23:
+                elif port in (23, 2323):
                     svc = "telnet"
                 elif port == 22:
                     svc = "ssh"
@@ -44,12 +73,27 @@ def _tcp_scan_ports(target_ip: str, timeout: float = 1.5) -> List[OpenPort]:
                     svc = "rtsp"
                 elif port in (1883, 8883):
                     svc = "mqtt"
+                elif port == 21:
+                    svc = "ftp"
+                elif port == 25:
+                    svc = "smtp"
+                elif port == 3306:
+                    svc = "mysql"
+                elif port == 3389:
+                    svc = "rdp"
 
-                open_ports.append(OpenPort(port=port, service=svc, banner=None))
+                # Attempt to read a banner if the service typically sends one
+                try:
+                    s.settimeout(1.0)
+                    data = s.recv(1024)
+                    if data:
+                        banner = data.decode("utf-8", errors="ignore").strip()
+                except Exception:
+                    banner = None
+
+                open_ports.append(OpenPort(port=port, service=svc, banner=banner))
         except OSError:
-            # 連不上就當作沒開
             continue
-
     return open_ports
 
 
@@ -171,6 +215,43 @@ def _build_iot_findings(target_ip: str, open_ports: List[OpenPort]) -> List[Find
         )
 
     # ✅ 這裡刻意不再產生 MQTT_OPEN，讓 MQTT 風險交給 mqtt_checks 處理
+
+    # --- 開放 port 過多規則 ---
+    # 若一台設備對外開啟的服務過多，代表攻擊面較大。 這裡
+    # 預設門檻為 5 個 port，超過即產生中風險提示。
+    if len(open_ports) > 5:
+        findings.append(
+            Finding(
+                severity="medium",
+                category="TOO_MANY_OPEN_PORTS",
+                port=None,
+                service=None,
+                description="偵測到設備開啟過多對外服務，攻擊面大幅提升。",
+                evidence=f"{target_ip} 共開啟 {len(open_ports)} 個服務埠。",
+                suggestion="關閉不必要的服務埠，僅保留業務需要的最少埠，並設定防火牆限制。",
+                source="iot_rule",
+            )
+        )
+
+    # --- 高風險埠組規則 ---
+    # 某些埠如 FTP、Telnet、RDP 屬於高風險服務，若其中任一開啟，
+    # 產生一條高風險提示。 這有助於一次提醒多個危險埠的存在。
+    high_risk_ports = {21, 23, 2323, 3389}
+    found_ports = [p.port for p in open_ports if p.port in high_risk_ports]
+    if found_ports:
+        findings.append(
+            Finding(
+                severity="high",
+                category="HIGH_RISK_PORT_GROUP_OPEN",
+                port=found_ports[0],
+                service=str(found_ports[0]),
+                description="偵測到高風險服務埠開啟，可能成為攻擊者的入侵管道。",
+                evidence=f"開啟的高風險埠：{', '.join(str(x) for x in found_ports)}。",
+                suggestion="評估是否需開啟這些服務，若非必要應立即關閉或限制來源。",
+                source="iot_rule",
+            )
+        )
+
     return findings
 
 
@@ -241,24 +322,68 @@ def run_scan(target_ip: str, scan_type: str = "full") -> Tuple[List[OpenPort], L
     http_extra_findings: List[Finding] = []
     # 5) RTSP 深度檢查（未授權串流）
     rtsp_extra_findings: List[Finding] = []
+    # 6) SSH 深度檢查（版本等）
+    ssh_extra_findings: List[Finding] = []
+    # 7) FTP 深度檢查（匿名登入 / 明文）
+    ftp_extra_findings: List[Finding] = []
+    # 8) SMTP 深度檢查
+    smtp_extra_findings: List[Finding] = []
+    # 9) MySQL 深度檢查
+    mysql_extra_findings: List[Finding] = []
 
     for p in open_ports:
         svc = (p.service or "").lower()
 
         # MQTT
         if "mqtt" in svc or p.port in (1883, 8883):
-            mqtt_extra_findings.extend(mqtt_checks.run_mqtt_checks(target_ip, p.port))
+            mqtt_extra_findings.extend(
+                mqtt_checks.run_mqtt_checks(target_ip, p.port)
+            )
 
-        # HTTP / HTTPS
-        if "http" in svc or p.port in (80, 8080, 443, 8443):
-            use_https = (p.port in (443, 8443)) or ("https" in svc)
+        # HTTP / HTTPS（包含管理介面 9090）
+        if "http" in svc or p.port in (80, 8080, 443, 8443, 9090):
+            use_https = (p.port in (443, 8443, 9090)) or ("https" in svc)
             http_extra_findings.extend(
                 http_checks.run_http_checks(target_ip, p.port, use_https=use_https)
             )
 
         # RTSP
         if "rtsp" in svc or p.port in (554, 8554):
-            rtsp_extra_findings.extend(rtsp_checks.run_rtsp_checks(target_ip, p.port))
+            rtsp_extra_findings.extend(
+                rtsp_checks.run_rtsp_checks(target_ip, p.port)
+            )
+
+        # SSH
+        if "ssh" in svc or p.port == 22:
+            ssh_extra_findings.extend(
+                ssh_checks.run_ssh_checks(target_ip, p.port)
+            )
+
+        # FTP
+        if "ftp" in svc or p.port == 21:
+            ftp_extra_findings.extend(
+                ftp_checks.run_ftp_checks(target_ip, p.port)
+            )
+
+        # SMTP
+        if "smtp" in svc or p.port == 25:
+            smtp_extra_findings.extend(
+                smtp_checks.run_smtp_checks(target_ip, p.port)
+            )
+
+        # MySQL
+        if "mysql" in svc or p.port == 3306:
+            mysql_extra_findings.extend(
+                mysql_checks.run_mysql_checks(target_ip, p.port)
+            )
+
+    # 10) Non‑port based checks (identity, firmware, wireless, cloud, privacy, physical)
+    identity_findings: List[Finding] = identity_checks.run_identity_checks(target_ip, open_ports)
+    firmware_findings: List[Finding] = firmware_checks.run_firmware_checks(target_ip, open_ports)
+    wifi_findings: List[Finding] = wifi_checks.run_wifi_checks(target_ip, open_ports)
+    cloud_findings: List[Finding] = cloud_checks.run_cloud_checks(target_ip, open_ports)
+    privacy_findings: List[Finding] = privacy_checks.run_privacy_checks(target_ip, open_ports)
+    physical_findings: List[Finding] = physical_checks.run_physical_checks(target_ip, open_ports)
 
     all_findings = (
         iot_findings
@@ -266,5 +391,15 @@ def run_scan(target_ip: str, scan_type: str = "full") -> Tuple[List[OpenPort], L
         + mqtt_extra_findings
         + http_extra_findings
         + rtsp_extra_findings
+        + ssh_extra_findings
+        + ftp_extra_findings
+        + smtp_extra_findings
+        + mysql_extra_findings
+        + identity_findings
+        + firmware_findings
+        + wifi_findings
+        + cloud_findings
+        + privacy_findings
+        + physical_findings
     )
     return open_ports, all_findings

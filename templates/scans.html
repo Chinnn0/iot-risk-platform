@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title> IoT 資安風險平台 - 掃描歷史</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 20px;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    nav.nav a {
+      margin-right: 20px;
+      text-decoration: none;
+      color: #1976D2;
+      font-weight: bold;
+      padding: 6px 0;
+    }
+    nav.nav a:hover { text-decoration: underline; }
+    .container { padding: 20px; }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+      color: #0D47A1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+    th { background: #f3f7fc; font-weight: bold; }
+    .status-high { color: #d32f2f; font-weight: bold; }
+    .status-medium { color: #f57c00; font-weight: bold; }
+    .status-low { color: #388e3c; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1> IoT 資安風險平台</h1>
+  </header>
+  <nav class="nav">
+    <a href="/ui/summary">總覽</a>
+    <a href="/ui/devices">設備管理</a>
+    <a href="/ui/scan">弱點掃描</a>
+    <a href="/ui/scans">掃描歷史</a>
+    <a href="/ui/reports">報告下載</a>
+    <a href="/ui/risk">風險分析</a>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h2>掃描歷史</h2>
+      <p>查看最近的掃描結果與風險分數。</p>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>設備名稱</th>
+              <th>開始時間</th>
+              <th>結束時間</th>
+              <th>風險分數</th>
+              <th>風險等級</th>
+              <th>狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="scans-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    let devicesCache = [];
+    function riskClass(level) {
+      if (!level) return '';
+      switch (level.toLowerCase()) {
+        case 'high': return 'status-high';
+        case 'medium': return 'status-medium';
+        case 'low': return 'status-low';
+        default: return '';
+      }
+    }
+    function parseUtcToDate(value) {
+    if (!value) return null;
+    const s = value.endsWith('Z') ? value : value + 'Z';
+    return new Date(s);
+    }
+    async function loadDevices() {
+      try {
+        const res = await fetch('/devices');
+        devicesCache = await res.json();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    async function loadScans() {
+      try {
+        const res = await fetch('/scans');
+        const scans = await res.json();
+        const tbody = document.getElementById('scans-body');
+        tbody.innerHTML = '';
+
+        // ① 用 parseUtcToDate 排序（避免 new Date 直接吃到錯的時區）
+        scans.sort((a, b) => {
+          const dtB = parseUtcToDate(b.started_at);
+          const dtA = parseUtcToDate(a.started_at);
+          return (dtB ? dtB.getTime() : 0) - (dtA ? dtA.getTime() : 0);
+        });
+
+        scans.forEach(scan => {
+          const device = devicesCache.find(d => d.id === scan.device_id);
+          const name = device ? device.name : scan.device_id;
+
+          // ② 這兩行是原本缺少的，startDate / finishDate 在這裡產生
+          const startDate = parseUtcToDate(scan.started_at);
+          const finishDate = parseUtcToDate(scan.finished_at);
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${scan.id}</td>
+            <td>${name}</td>
+            <td>${startDate ? startDate.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' }) : '-'}</td>
+            <td>${finishDate ? finishDate.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' }) : '-'}</td>
+            <td>${scan.risk_score !== undefined && scan.risk_score !== null ? scan.risk_score.toFixed(1) : '-'}</td>
+            <td class="${riskClass(scan.risk_level)}">${scan.risk_level || '-'}</td>
+            <td>${scan.status}</td>
+            <td><a href="/scans/${scan.id}/html-report" target="_blank">報告</a></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadDevices();
+      await loadScans();
+    });
+  </script>
+</body>
+</html>
