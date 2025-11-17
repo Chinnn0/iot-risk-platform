@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title> IoT 資安風險平台 - 設備管理</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 20px;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+    }
+    nav.nav a {
+      margin-right: 20px;
+      text-decoration: none;
+      color: #1976D2;
+      font-weight: bold;
+      padding: 6px 0;
+    }
+    nav.nav a:hover { text-decoration: underline; }
+    .container { padding: 20px; }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+      color: #0D47A1;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      font-size: 14px;
+    }
+    th { background: #f3f7fc; font-weight: bold; }
+    button {
+      padding: 6px 12px;
+      margin: 2px;
+      border: none;
+      border-radius: 4px;
+      background-color: #1976D2;
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button:hover { background-color: #0D47A1; }
+    .status-high { color: #d32f2f; font-weight: bold; }
+    .status-medium { color: #f57c00; font-weight: bold; }
+    .status-low { color: #388e3c; font-weight: bold; }
+    #add-device-form {
+      background: #f9fbff;
+      border: 1px solid #e0e6f5;
+      padding: 15px;
+      margin-top: 10px;
+      border-radius: 8px;
+    }
+    .hidden { display: none; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 8px;
+      margin: 4px 0 10px 0;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1> IoT 資安風險平台</h1>
+  </header>
+  <nav class="nav">
+    <a href="/ui/summary">總覽</a>
+    <a href="/ui/devices">設備管理</a>
+    <a href="/ui/scan">弱點掃描</a>
+    <a href="/ui/scans">掃描歷史</a>
+    <a href="/ui/reports">報告下載</a>
+    <a href="/ui/risk">風險分析</a>
+  </nav>
+  <div class="container">
+    <div class="card">
+      <h2>設備管理</h2>
+      <p>管理已發現或手動新增的 IoT 設備，可立即發起掃描或刪除設備。</p>
+      <button onclick="toggleAddDeviceForm()">新增設備</button>
+      <div id="add-device-form" class="hidden">
+        <h3>新增設備</h3>
+        <label>名稱<input type="text" id="device-name" required></label>
+        <label>IP 地址<input type="text" id="device-ip" required placeholder="例如 192.168.1.10"></label>
+        <label>設備類型<input type="text" id="device-type" placeholder="例如 camera/router"></label>
+        <label>作業系統<input type="text" id="device-os" placeholder="例如 linux"></label>
+        <label>位置<input type="text" id="device-location" placeholder="例如 實驗室"></label>
+        <label>設備分類
+          <input type="text" id="device-asset-group" placeholder="例如 生產設備／實驗室設備／管理後台">
+        </label>
+        <label>資產標籤（逗號分隔）
+          <input type="text" id="device-asset-tags" placeholder="例如 camera,public,ot">
+        </label>
+
+        <label>重要程度
+          <select id="device-criticality">
+            <option value="high">高</option>
+            <option value="medium" selected>中</option>
+            <option value="low">低</option>
+          </select>
+        </label>
+        <button onclick="submitNewDevice()">送出</button>
+        <button onclick="toggleAddDeviceForm()" style="background-color:#ccc;color:#333;">取消</button>
+      </div>
+      <div style="overflow-x:auto; margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>名稱</th>
+              <th>IP</th>
+              <th>類型</th>
+              <th>分類</th>
+              <th>標籤</th>
+              <th>風險分數</th>
+              <th>風險等級</th>
+              <th>狀態</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="devices-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    let devicesCache = [];
+    function riskClass(level) {
+      if (!level) return '';
+      switch (level.toLowerCase()) {
+        case 'high': return 'status-high';
+        case 'medium': return 'status-medium';
+        case 'low': return 'status-low';
+        default: return '';
+      }
+    }
+    function toggleAddDeviceForm() {
+      const form = document.getElementById('add-device-form');
+      form.classList.toggle('hidden');
+    }
+    async function submitNewDevice() {
+      const name = document.getElementById('device-name').value.trim();
+      const ip = document.getElementById('device-ip').value.trim();
+      const type = document.getElementById('device-type').value.trim();
+      const os = document.getElementById('device-os').value.trim();
+      const location = document.getElementById('device-location').value.trim();
+      const assetGroup = document.getElementById('device-asset-group').value.trim();
+      const assetTags = document.getElementById('device-asset-tags').value.trim();
+      const criticality = document.getElementById('device-criticality').value;
+      if (!name || !ip) {
+        alert('請輸入名稱與 IP');
+        return;
+      }
+      const payload = {
+        name: name,
+        ip_address: ip,
+        device_type: type || null,
+        os: os || null,
+        location: location || null,
+        asset_group: assetGroup || null,
+        asset_tags: assetTags || null,
+        criticality: criticality
+      };
+      try {
+        const res = await fetch('/devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          alert('設備新增成功');
+          toggleAddDeviceForm();
+          document.getElementById('device-name').value = '';
+          document.getElementById('device-ip').value = '';
+          document.getElementById('device-type').value = '';
+          document.getElementById('device-os').value = '';
+          document.getElementById('device-location').value = '';
+          document.getElementById('device-asset-group').value = '';
+          document.getElementById('device-asset-tags').value = '';
+          loadDevices();
+        } else {
+          const data = await res.json();
+          alert('新增設備失敗：' + (data.detail || res.statusText));
+        }
+      } catch (err) {
+        console.error(err);
+        alert('新增設備時發生錯誤');
+      }
+    }
+    async function deleteDevice(id) {
+      if (!confirm('確定要刪除此設備以及相關紀錄嗎？')) return;
+      try {
+        const res = await fetch(`/devices/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          alert('設備已刪除');
+          loadDevices();
+        } else {
+          const data = await res.json();
+          alert('刪除設備失敗：' + (data.detail || res.statusText));
+        }
+      } catch (err) {
+        console.error(err);
+        alert('刪除設備時發生錯誤');
+      }
+    }
+    function scanDevice(id) {
+    // 直接帶著 device_id 跳轉到「弱點掃描」頁面，並在那邊執行掃描與顯示動畫
+      window.location.href = `/ui/scan?device_id=${id}`;
+    }
+
+    async function loadDevices() {
+      try {
+        const res = await fetch('/devices');
+        const devices = await res.json();
+        devicesCache = devices;
+        const tbody = document.getElementById('devices-body');
+        tbody.innerHTML = '';
+        devices.forEach(dev => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${dev.id}</td>
+            <td>${dev.name}</td>
+            <td>${dev.ip_address}</td>
+            <td>${dev.device_type || '-'}</td>
+            <td>${dev.asset_group || '-'}</td>
+            <td>${dev.asset_tags || '-'}</td>
+            <td>${dev.last_risk_score !== undefined && dev.last_risk_score !== null ? dev.last_risk_score.toFixed(1) : '-'}</td>
+            <td class="${riskClass(dev.last_risk_level)}">${dev.last_risk_level || '-'}</td>
+            <td>${dev.status || '-'}</td>
+            <td>
+              <button onclick="scanDevice(${dev.id})">掃描</button>
+              <button onclick="deleteDevice(${dev.id})" style="background-color:#e53935;">刪除</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    document.addEventListener('DOMContentLoaded', loadDevices);
+  </script>
+</body>
+</html>

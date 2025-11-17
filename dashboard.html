@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title> IoT Risk Platform</title>
+<style>
+/* 基本樣式 */
+body { font-family: Arial, sans-serif; margin: 0; background-color: #f6f9fc; color: #333; }
+header { background: linear-gradient(90deg, #0D47A1, #1976D2); color: #fff; padding: 20px; }
+header h1 { margin: 0; font-size: 24px; }
+nav.nav { background: #fff; border-bottom: 1px solid #eee; display: flex; padding: 10px 20px; flex-wrap: wrap; }
+nav.nav a { margin-right: 20px; text-decoration: none; color: #1976D2; font-weight: bold; padding: 6px 0; }
+nav.nav a:hover { text-decoration: underline; }
+.container { padding: 20px; }
+.card { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); margin-bottom: 20px; padding: 20px; }
+.card h2 { margin-top: 0; font-size: 20px; color: #0D47A1; }
+table.table { width: 100%; border-collapse: collapse; }
+table.table th, table.table td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+table.table th { background: #f3f7fc; font-weight: bold; }
+.chart { text-align: center; }
+.section-description { margin-top: 5px; font-size: 14px; color: #666; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<header>
+  <h1> IoT 資安風險平台</h1>
+</header>
+<nav class="nav">
+  <a href="#device">設備盤點</a>
+  <a href="#scan">弱點掃描</a>
+  <a href="#report">改善報告</a>
+  <a href="#monitor">持續監控</a>
+  <a href="#threat">威脅建模</a>
+  <a href="#risk">風險分析</a>
+</nav>
+<div class="container">
+
+  <!-- 弱點趨勢圖（多次掃描比較） -->
+  <div class="card" id="history">
+    <h2>弱點趨勢（最近掃描）</h2>
+    <p class="section-description">比較多次掃描中，各嚴重度弱點數量的變化，可指定單一設備或查看全部設備。</p>
+    <div style="margin-bottom:10px;">
+      <label>指定設備 ID（可留空）：</label>
+      <input type="number" id="trend-device-id" placeholder="例如 1" style="padding:4px 6px;width:120px;">
+      <button onclick="reloadTrend()" style="padding:4px 10px;margin-left:4px;">套用</button>
+    </div>
+    <div class="chart">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+
+
+  <!-- 最近任務與嚴重度圖表 -->
+  <div class="card" id="latest">
+    <h2>最近任務</h2>
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-start;">
+      <div style="flex: 1 1 60%; min-width: 280px;">
+        <table class="table">
+          <thead>
+            <tr><th>名稱</th><th>結束時間</th><th>狀態</th><th>弱點數</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>EDSA Test C</td><td>2021-06-13 15:40:41</td><td>Done</td><td>1</td></tr>
+            <tr><td>EDSA Test C</td><td>2021-06-13 15:40:41</td><td>Done</td><td>0</td></tr>
+            <tr><td>EDSA Test C</td><td>2021-06-13 15:40:41</td><td>Done</td><td>2</td></tr>
+            <tr><td>fuzz_MISSION</td><td>2021-06-13 15:40:41</td><td>Stop/Error</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="flex: 1 1 35%; min-width: 200px; padding: 20px;">
+        <img src="severity_chart.png" alt="Severity Chart" style="width:100%; max-width: 100%; height: auto;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 設備盤點 -->
+  <div class="card" id="device">
+    <h2>設備盤點</h2>
+    <p class="section-description">建立完整 IoT 設備清單：透過子網段掃描自動發現連網設備，並手動補充設備的類型與用途。</p>
+    <ul>
+      <li>新增與編輯設備：名稱、IP、品牌、型號、用途。</li>
+      <li>子網段掃描：輸入 IP 段後自動掃描開啟的端口，將結果匯入設備列表。</li>
+      <li>篩選與查詢：可依類型、用途或品牌快速篩選設備。</li>
+    </ul>
+  </div>
+
+  <!-- 弱點掃描 -->
+  <div class="card" id="scan">
+    <h2>弱點掃描</h2>
+    <p class="section-description">定期對設備進行弱點掃描，發現漏洞並評估其影響。</p>
+    <ul>
+      <li>掃描排程：設定掃描頻率（每日、每週或自訂），自動啟動掃描任務。</li>
+      <li>掃描結果：查看各次掃描的發現、風險等級與建議。</li>
+      <li>任務管理：啟動、暫停或停止正在進行的掃描。</li>
+    </ul>
+  </div>
+
+  <!-- 改善報告 -->
+  <div class="card" id="report">
+    <h2>改善報告</h2>
+    <p class="section-description">自動產出掃描後的改善報告，提供修補建議。</p>
+    <ul>
+      <li>報告產出：掃描結束後自動生成 HTML/PDF 報告。</li>
+      <li>建議內容：依弱點類型提供修補建議與最佳實踐。</li>
+      <li>報告歷程：查詢歷史報告，追蹤改善成果。</li>
+    </ul>
+  </div>
+
+  <!-- 持續監控 -->
+  <div class="card" id="monitor">
+    <h2>持續監控</h2>
+    <p class="section-description">全天候監控設備狀態與弱點，及時發現異常。</p>
+    <ul>
+      <li>監控指標：即時顯示高風險設備數、最近一次掃描時間等。</li>
+      <li>警示通知：設定觸發條件，當發現新的弱點或異常時即時通知。</li>
+      <li>儀表板：彙整關鍵指標，方便管理者快速掌握資安狀況。</li>
+    </ul>
+  </div>
+
+  <!-- 威脅建模 -->
+  <div class="card" id="threat">
+    <h2>威脅建模</h2>
+    <p class="section-description">依照 STRIDE 和 DREAD 模型，評估可能的攻擊情境與威脅。</p>
+    <ul>
+      <li>STRIDE 模型：從假冒（Spoofing）、篡改（Tampering）、否認（Repudiation）、資訊洩漏（Information Disclosure）、服務阻斷（Denial of Service）、特權濫用（Elevation of Privilege）分析威脅。</li>
+      <li>DREAD 模型：評估 Damage、Reproducibility、Exploitability、Affected Users、Discoverability 等項目，計算綜合風險值。</li>
+      <li>攻擊情境模板：根據設備類型與發現的弱點，自動套用典型攻擊情境，協助制定防範措施。</li>
+    </ul>
+  </div>
+
+  <!-- 風險分析 -->
+  <div class="card" id="risk">
+    <h2>風險分析</h2>
+    <p class="section-description">依弱點掃描與威脅建模結果，計算風險等級並提出建議。</p>
+    <ul>
+      <li>風險矩陣：根據發生可能性與影響程度，將風險分為高、中、低三個等級。</li>
+      <li>改善建議：針對高風險項目提出具體可行的修補方案。</li>
+      <li>殘餘風險：執行改善措施後再次評估剩餘風險，確認是否可接受。</li>
+    </ul>
+  </div> 
+  <script>
+    let trendChart = null;
+ 
+    async function fetchTrendData(deviceId) {
+      const params = new URLSearchParams();
+      params.append('limit', '20');
+      if (deviceId) {
+        params.append('device_id', deviceId);
+      }
+      const res = await fetch(`/dashboard/trends?${params.toString()}`);
+      if (!res.ok) {
+        console.error('取得趨勢資料失敗');
+        return { points: [] };
+      }
+      return await res.json();
+    }
+  
+    function buildTrendChart(points) {
+      const canvas = document.getElementById('trendChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+  
+      const labels = points.map(p => {
+        const dt = new Date(p.finished_at);
+        const dateStr = dt.toLocaleDateString();
+        return `${dateStr} #${p.device_id}`;
+      });
+  
+      const critical = points.map(p => p.critical);
+      const high = points.map(p => p.high);
+      const medium = points.map(p => p.medium);
+      const low = points.map(p => p.low);
+  
+      if (trendChart) {
+        trendChart.destroy();
+      }
+  
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Critical', data: critical, borderWidth: 2, fill: false },
+            { label: 'High', data: high, borderWidth: 2, fill: false },
+            { label: 'Medium', data: medium, borderWidth: 2, fill: false },
+            { label: 'Low', data: low, borderWidth: 2, fill: false },
+          ]
+        }, 
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: 'top' },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: '弱點數量' }
+            }
+          }
+        }
+      });
+    }
+  
+    async function reloadTrend() { 
+      const input = document.getElementById('trend-device-id');
+      const val = input.value.trim();
+      const deviceId = val ? parseInt(val, 10) : undefined;
+      const data = await fetchTrendData(deviceId);
+      buildTrendChart(data.points || []);
+    }
+  
+    document.addEventListener('DOMContentLoaded', () => {
+      reloadTrend();
+    });
+  </script>
+  </body>
+  </html>
+
