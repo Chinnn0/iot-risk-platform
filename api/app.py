@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from fastapi import FastAPI, Depends, HTTPException, Response, Request, Query
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, FileResponse
@@ -47,9 +47,12 @@ class DeviceCreate(BaseModel):
     os: Optional[str] = None
     location: Optional[str] = None
     criticality: Optional[str] = "medium"  # high / medium / low
+    asset_group: Optional[str] = None      # 設備分類（例如：生產設備 / 實驗室）
+    asset_tags: Optional[str] = None       # 資產標籤（逗號分隔）
 
     class Config:
         extra = "ignore"  # 多的欄位直接忽略，避免 422
+
 
 
 class Device(BaseModel):
@@ -60,6 +63,8 @@ class Device(BaseModel):
     os: Optional[str] = None
     location: Optional[str] = None
     criticality: Optional[str] = None
+    asset_group: Optional[str] = None
+    asset_tags: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -73,7 +78,8 @@ class DeviceUpdate(BaseModel):
     os: Optional[str] = None
     location: Optional[str] = None
     criticality: Optional[str] = None  # high / medium / low
-
+    asset_group: Optional[str] = None
+    asset_tags: Optional[str] = None
 
 class ScanCreate(BaseModel):
     scan_type: str = "full"  # 之後你可以支援 full / custom
@@ -131,7 +137,7 @@ def list_devices(db: Session = Depends(get_db)):
 
 
 @app.post("/devices", response_model=Device)
-def create_device(payload: DeviceCreate, db: Session = Depends(get_db)):
+def create_device(payload: "DeviceCreate", db: Session = Depends(get_db)):
     # 檢查 IP 是否已存在
     exists = (
         db.query(DeviceModel)
@@ -148,6 +154,8 @@ def create_device(payload: DeviceCreate, db: Session = Depends(get_db)):
         os=payload.os,
         location=payload.location,
         criticality=payload.criticality,
+        asset_group=payload.asset_group,
+        asset_tags=payload.asset_tags,
     )
     db.add(new_dev)
     db.commit()
@@ -621,6 +629,64 @@ def dashboard_summary(db: Session = Depends(get_db)):
         "last_scan_time": last_scan_time,
         "top_devices": top_devices,
     }
+
+@app.get("/dashboard/trends")
+def dashboard_trends(
+    limit: int = 20,
+    device_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+):
+    """回傳最近多次掃描的弱點趨勢，用於 Dashboard 折線圖。"""
+
+    q = (
+        db.query(ScanTask)
+        .filter(ScanTask.status == "completed")
+        .order_by(ScanTask.finished_at.desc())
+    )
+    if device_id is not None:
+        q = q.filter(ScanTask.device_id == device_id)
+
+    scans = q.limit(limit).all()
+    if not scans:
+        return {"points": []}
+
+    scan_ids = [s.id for s in scans]
+
+    stats = (
+        db.query(
+            Vulnerability.scan_id,
+            func.sum(case((Vulnerability.severity == "critical", 1), else_=0)).label("critical"),
+            func.sum(case((Vulnerability.severity == "high", 1), else_=0)).label("high"),
+            func.sum(case((Vulnerability.severity == "medium", 1), else_=0)).label("medium"),
+            func.sum(case((Vulnerability.severity == "low", 1), else_=0)).label("low"),
+        )
+        .filter(Vulnerability.scan_id.in_(scan_ids))
+        .group_by(Vulnerability.scan_id)
+        .all()
+    )
+
+    stat_map = {row.scan_id: row for row in stats}
+
+    points = []
+    # 依時間由舊到新排序
+    for s in reversed(scans):
+        st = stat_map.get(s.id)
+        device = s.device
+        points.append(
+            {
+                "scan_id": s.id,
+                "device_id": s.device_id,
+                "device_name": device.name if device else f"Device {s.device_id}",
+                "finished_at": s.finished_at or s.started_at,
+                "risk_score": s.risk_score,
+                "critical": int(getattr(st, "critical", 0)) if st else 0,
+                "high": int(getattr(st, "high", 0)) if st else 0,
+                "medium": int(getattr(st, "medium", 0)) if st else 0,
+                "low": int(getattr(st, "low", 0)) if st else 0,
+            }
+        )
+
+    return {"points": points}
 
 @app.get("/scans/{scan_id}/html-report", response_class=HTMLResponse)
 def get_html_report(scan_id: int, request: Request, db: Session = Depends(get_db)):

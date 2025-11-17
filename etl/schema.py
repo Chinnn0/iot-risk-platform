@@ -25,6 +25,9 @@ class Device(Base):
     last_risk_score = Column(Float, default=0.0)      # 0–100 分
     last_risk_level = Column(String, default="none")  # high / medium / low / none
 
+    # 資產管理相關欄位
+    asset_group = Column(String, nullable=True, comment="設備分類，例如：生產設備 / 實驗室設備 / 管理後台")
+    asset_tags = Column(String, nullable=True, comment="資產標籤，逗號分隔，例如：camera,public,ot")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(
         DateTime,

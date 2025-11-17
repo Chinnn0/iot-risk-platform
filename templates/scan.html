@@ -4,64 +4,103 @@
   <meta charset="UTF-8">
   <title>IoT 資安風險平台 - 弱點掃描</title>
   <style>
+    /* 全局樣式與固定寬度 --------------------------- */
     body {
       font-family: Arial, sans-serif;
       margin: 0;
       background-color: #f6f9fc;
       color: #333;
+      min-width: 1280px; /* 整體畫面不會因瀏覽器縮放而壓縮 */
     }
     header {
       background: linear-gradient(90deg, #0D47A1, #1976D2);
       color: #fff;
-      padding: 20px;
+      padding: 16px 0;
     }
-    header h1 { margin: 0; font-size: 24px; }
+    header .page-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    header .subtitle {
+      font-size: 13px;
+      opacity: 0.85;
+    }
 
     nav.nav {
       background: #fff;
-      border-bottom: 1px solid #eee;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    nav.nav .page-wrap {
       display: flex;
-      flex-wrap: wrap;
-      padding: 10px 20px;
+      align-items: center;
+      height: 48px;
     }
     nav.nav a {
-      margin-right: 20px;
+      margin-right: 24px;
       text-decoration: none;
       color: #1976D2;
       font-weight: bold;
-      padding: 6px 0;
+      font-size: 14px;
+      padding-bottom: 3px;
+      border-bottom: 2px solid transparent;
     }
-    nav.nav a:hover { text-decoration: underline; }
+    nav.nav a:hover {
+      border-bottom-color: #90caf9;
+    }
+    nav.nav a[href="/ui/scan"] {
+      border-bottom-color: #1976D2;
+    }
+
+    .page-wrap {
+      width: 1280px;
+      margin: 0 auto;
+    }
 
     .container {
-      padding: 20px;
+      padding: 20px 0 32px;
     }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #0D47A1;
+      margin-bottom: 4px;
+    }
+    .page-desc {
+      font-size: 13px;
+      color: #607d8b;
+      margin-bottom: 16px;
+    }
+
+    /* 版面配置與卡片 -------------------------------- */
     .layout {
       display: grid;
-      grid-template-columns: 2fr 3fr;
-      gap: 20px;
-      align-items: flex-start;
-    }
-    @media (max-width: 900px) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
+      grid-template-columns: 1.7fr 1.3fr;
+      gap: 16px;
     }
     .card {
-      background: #fff;
-      border-radius: 8px;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-      padding: 20px;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      padding: 16px 18px 16px;
     }
     .card h2 {
       margin-top: 0;
-      font-size: 20px;
+      font-size: 18px;
       color: #0D47A1;
+      margin-bottom: 6px;
     }
     .card h3 {
-      margin-top: 0;
-      font-size: 16px;
+      margin-top: 10px;
+      font-size: 15px;
       color: #0D47A1;
+      margin-bottom: 4px;
     }
     .subtext {
       font-size: 13px;
@@ -69,6 +108,42 @@
       margin-bottom: 10px;
     }
 
+    /* 工具列 & 搜尋 --------------------------------- */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #455a64;
+    }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #cfd8dc;
+      font-size: 13px;
+      min-width: 220px;
+    }
+    .toolbar-hint {
+      font-size: 11px;
+      color: #90a4ae;
+      white-space: nowrap;
+    }
+
+    /* 表格 ------------------------------------------ */
     table {
       width: 100%;
       border-collapse: collapse;
@@ -82,22 +157,41 @@
     th {
       background: #f3f7fc;
       font-weight: bold;
+      font-size: 13px;
+      color: #455a64;
+      white-space: nowrap;
+    }
+    tbody tr:hover {
+      background-color: #e3f2fd;
     }
     tr.selectable:hover {
-      background-color: #e3f2fd;
       cursor: pointer;
     }
     tr.selected-row {
       background-color: #bbdefb;
     }
 
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    .sort-indicator {
+      display: inline-block;
+      width: 12px;
+      text-align: center;
+      margin-left: 4px;
+      font-size: 11px;
+      color: #1976D2;
+    }
+
+    /* 按鈕 ------------------------------------------ */
     button {
       padding: 8px 16px;
-      border-radius: 4px;
+      border-radius: 999px;
       border: none;
       background-color: #1976D2;
       color: #fff;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
       margin-right: 8px;
     }
@@ -106,15 +200,19 @@
       cursor: not-allowed;
     }
     button.secondary {
-      background-color: #e0e0e0;
-      color: #333;
+      background-color: #eceff1;
+      color: #455a64;
+    }
+    button:hover:not(:disabled) {
+      filter: brightness(0.96);
     }
 
+    /* 風險等級顏色 ---------------------------------- */
     .status-high { color: #d32f2f; font-weight: bold; }
     .status-medium { color: #f57c00; font-weight: bold; }
     .status-low { color: #388e3c; font-weight: bold; }
 
-    /* 掃描動畫 */
+    /* 掃描動畫與狀態 -------------------------------- */
     .spinner {
       width: 40px;
       height: 40px;
@@ -170,43 +268,101 @@
       border-radius: 4px;
       margin-top: 8px;
     }
+
+    /* Modal 對話框（沿用設備管理樣式） --------------- */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 10px;
+      padding: 18px 22px 14px;
+      width: 360px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.18);
+    }
+    .modal-title {
+      font-size: 15px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      color: #0D47A1;
+    }
+    .modal-message {
+      font-size: 13px;
+      color: #455a64;
+      margin-bottom: 14px;
+      white-space: pre-line;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>IoT 資安風險平台</h1>
+    <div class="page-wrap">
+      <div>
+        <h1>IoT 資安風險平台</h1>
+        <div class="subtitle">家用／小型企業環境的 IoT 弱點掃描</div>
+      </div>
+    </div>
   </header>
 
   <nav class="nav">
-    <a href="/ui/summary">總覽</a>
-    <a href="/ui/devices">設備管理</a>
-    <a href="/ui/scan">弱點掃描</a>
-    <a href="/ui/scans">掃描歷史</a>
-    <a href="/ui/reports">報告下載</a>
-    <a href="/ui/risk">風險分析</a>
+    <div class="page-wrap">
+      <a href="/ui/summary">總覽</a>
+      <a href="/ui/devices">設備管理</a>
+      <a href="/ui/scan">弱點掃描</a>
+      <a href="/ui/scans">掃描歷史</a>
+      <a href="/ui/reports">報告下載</a>
+      <a href="/ui/risk">風險分析</a>
+    </div>
   </nav>
 
-  <div class="container">
+  <div class="page-wrap container">
+    <div class="page-title">弱點掃描</div>
+    <div class="page-desc">
+      選擇要掃描的設備並啟動弱點掃描。掃描期間會顯示動畫，完成後可立即查看風險分數與開放服務，並連結到詳細報告。
+    </div>
+
     <div class="layout">
       <!-- 左側：設備選擇與操作 -->
       <div class="card">
-        <h2>弱點掃描</h2>
-        <p class="subtext">
-          選擇要掃描的設備，啟動弱點掃描。掃描期間會顯示動畫，完成後在右側呈現風險分數與開放服務。
-        </p>
+        <h2>選擇設備</h2>
+        <p class="subtext">點選表格行即可選取設備。支援搜尋與排序，操作方式與「設備管理」相同。</p>
 
-        <h3>選擇設備</h3>
-        <p class="subtext">點選表格行即可選取設備，列表特別加大方便操作。</p>
+        <!-- 工具列：搜尋 + 提示 -->
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <span>篩選設備：</span>
+          </div>
+          <div class="toolbar-right">
+            <input id="device-search" class="search-input" type="text" placeholder="搜尋名稱 / IP / 類型 / 分類">
+            <span class="toolbar-hint">提示：點擊欄位標題可排序</span>
+          </div>
+        </div>
+
         <div style="overflow-x:auto; max-height: 320px; border: 1px solid #e0e0e0; border-radius: 6px;">
           <table>
             <thead>
               <tr>
                 <th style="width:40px;">選取</th>
-                <th>ID</th>
-                <th>名稱</th>
-                <th>IP</th>
-                <th>類型</th>
-                <th>風險等級</th>
+                <th class="sortable" data-sort-field="id">ID<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-field="name">名稱<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-field="ip">IP<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-field="type">類型<span class="sort-indicator"></span></th>
+                <th class="sortable" data-sort-field="risk">風險等級<span class="sort-indicator"></span></th>
               </tr>
             </thead>
             <tbody id="device-list-body"></tbody>
@@ -217,7 +373,7 @@
           <button id="btn-start-scan" disabled>開始掃描</button>
           <button class="secondary" onclick="goToHistory()">查看掃描歷史</button>
         </div>
-        <p class="hint">提示：你也可以從「設備管理」頁面點擊「掃描」，會自動帶入該設備到此頁。</p>
+        <p class="hint">提示：也可以從「設備管理」頁面點擊「掃描」，會自動帶入該設備到此頁。</p>
       </div>
 
       <!-- 右側：掃描狀態與結果 -->
@@ -258,10 +414,66 @@
     </div>
   </div>
 
-<script>
+  <!-- 共用 Modal（與設備管理一致） -->
+  <div id="dialog-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-title" id="dialog-title">系統提示</div>
+      <div class="modal-message" id="dialog-message"></div>
+      <div class="modal-actions">
+        <button class="secondary" onclick="closeDialog()" id="dialog-cancel">取消</button>
+        <button class="primary" onclick="confirmDialog()" id="dialog-ok">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
     let devicesCache = [];
     let selectedDeviceId = null;
     let isScanning = false;
+
+    // 排序狀態（與設備管理相同）
+    let currentSortField = 'id';
+    let currentSortDir = 'desc';
+
+    // Modal 狀態
+    let dialogMode = 'alert'; // 'alert' or 'confirm'
+    let dialogConfirmHandler = null;
+
+    function openAlert(message, title = '系統提示') {
+      dialogMode = 'alert';
+      dialogConfirmHandler = null;
+      document.getElementById('dialog-title').textContent = title;
+      document.getElementById('dialog-message').textContent = message || '';
+      document.getElementById('dialog-cancel').style.display = 'none';
+      document.getElementById('dialog-ok').textContent = '關閉';
+      document.getElementById('dialog-overlay').classList.remove('hidden');
+    }
+
+    function openConfirm(message, onConfirm, title = '確認動作') {
+      dialogMode = 'confirm';
+      dialogConfirmHandler = onConfirm;
+      document.getElementById('dialog-title').textContent = title;
+      document.getElementById('dialog-message').textContent = message || '';
+      document.getElementById('dialog-cancel').style.display = 'inline-block';
+      document.getElementById('dialog-ok').textContent = '確定';
+      document.getElementById('dialog-overlay').classList.remove('hidden');
+    }
+
+    function closeDialog() {
+      document.getElementById('dialog-overlay').classList.add('hidden');
+      dialogConfirmHandler = null;
+    }
+
+    function confirmDialog() {
+      document.getElementById('dialog-overlay').classList.add('hidden');
+      if (dialogMode === 'confirm' && typeof dialogConfirmHandler === 'function') {
+        const handler = dialogConfirmHandler;
+        dialogConfirmHandler = null;
+        handler();
+      } else {
+        dialogConfirmHandler = null;
+      }
+    }
 
     function riskClass(level) {
       if (!level) return '';
@@ -279,69 +491,136 @@
 
     function selectDeviceRow(id) {
       selectedDeviceId = id;
+
       const rows = document.querySelectorAll('#device-list-body tr');
       rows.forEach(row => {
         if (Number(row.dataset.id) === id) {
           row.classList.add('selected-row');
-          const radio = row.querySelector('input[type=\"radio\"]');
+          const radio = row.querySelector('input[type="radio"]');
           if (radio) radio.checked = true;
         } else {
           row.classList.remove('selected-row');
-          const radio = row.querySelector('input[type=\"radio\"]');
+          const radio = row.querySelector('input[type="radio"]');
           if (radio) radio.checked = false;
         }
       });
+
       const btn = document.getElementById('btn-start-scan');
       btn.disabled = !selectedDeviceId || isScanning;
     }
 
-    async function loadDevices() {
-      try {
-        const res = await fetch('/devices');
-        const devices = await res.json();
-        devicesCache = devices;
-        const tbody = document.getElementById('device-list-body');
-        tbody.innerHTML = '';
+    function renderDeviceTable(list) {
+      const tbody = document.getElementById('device-list-body');
+      tbody.innerHTML = '';
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const preselectId = urlParams.get('device_id') ? Number(urlParams.get('device_id')) : null;
-
-        devices.forEach(dev => {
-          const tr = document.createElement('tr');
-          tr.classList.add('selectable');
-          tr.dataset.id = dev.id;
-          tr.onclick = () => selectDeviceRow(dev.id);
-
-          tr.innerHTML = `
-            <td><input type=\"radio\" name=\"device-radio\" /></td>
-            <td>${dev.id}</td>
-            <td>${dev.name}</td>
-            <td>${dev.ip_address}</td>
-            <td>${dev.device_type || '-'}</td>
-            <td class=\"${riskClass(dev.last_risk_level)}\">${dev.last_risk_level || '-'}</td>
-          `;
-          tbody.appendChild(tr);
-
-          if (preselectId && dev.id === preselectId) {
-            // 頁面載入時預選從設備管理傳進來的設備
-            setTimeout(() => selectDeviceRow(dev.id), 0);
-          }
-        });
-
-      } catch (err) {
-        console.error(err);
-        alert('載入設備列表時發生錯誤');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#999;">目前沒有可掃描的設備。</td></tr>';
+        return;
       }
+
+      list.forEach(dev => {
+        const tr = document.createElement('tr');
+        tr.classList.add('selectable');
+        tr.dataset.id = dev.id;
+        tr.onclick = () => selectDeviceRow(dev.id);
+
+        const checked = (selectedDeviceId && dev.id === selectedDeviceId) ? 'checked' : '';
+        tr.innerHTML = `
+          <td><input type="radio" name="device-radio" ${checked}></td>
+          <td>${dev.id}</td>
+          <td>${dev.name || '-'}</td>
+          <td>${dev.ip_address || '-'}</td>
+          <td>${dev.device_type || '-'}</td>
+          <td class="${riskClass(dev.last_risk_level)}">${dev.last_risk_level || '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateSortIndicators() {
+      document.querySelectorAll('th.sortable').forEach(th => {
+        const field = th.getAttribute('data-sort-field');
+        const span = th.querySelector('.sort-indicator');
+        if (!span) return;
+        if (field === currentSortField) {
+          span.textContent = currentSortDir === 'asc' ? '↑' : '↓';
+        } else {
+          span.textContent = '';
+        }
+      });
+    }
+
+    function applyFiltersAndRender() {
+      const term = (document.getElementById('device-search').value || '').trim().toLowerCase();
+      let list = devicesCache.slice();
+
+      if (term) {
+        list = list.filter(dev => {
+          const name = (dev.name || '').toLowerCase();
+          const ip = (dev.ip_address || '').toLowerCase();
+          const type = (dev.device_type || '').toLowerCase();
+          const group = (dev.asset_group || '').toLowerCase();
+          return name.includes(term) || ip.includes(term) || type.includes(term) || group.includes(term);
+        });
+      }
+
+      const dir = currentSortDir === 'asc' ? 1 : -1;
+      switch (currentSortField) {
+        case 'risk':
+          list.sort((a, b) => dir * ((a.last_risk_score || 0) - (b.last_risk_score || 0)));
+          break;
+        case 'name':
+          list.sort((a, b) => dir * ((a.name || '').localeCompare(b.name || '', 'zh-Hant')));
+          break;
+        case 'ip':
+          list.sort((a, b) => dir * (ipToNumber(a.ip_address || '') - ipToNumber(b.ip_address || '')));
+          break;
+        case 'type':
+          list.sort((a, b) => dir * ((a.device_type || '').localeCompare(b.device_type || '', 'zh-Hant')));
+          break;
+        case 'id':
+        default:
+          list.sort((a, b) => dir * ((a.id || 0) - (b.id || 0)));
+          break;
+      }
+
+      renderDeviceTable(list);
+      updateSortIndicators();
+    }
+
+    function setSort(field) {
+      if (currentSortField === field) {
+        currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        currentSortField = field;
+        if (field === 'id' || field === 'risk') currentSortDir = 'desc';
+        else currentSortDir = 'asc';
+      }
+      applyFiltersAndRender();
+    }
+
+    function isValidIPv4(ip) {
+      if (!ip) return false;
+      const pattern = /^(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d{2}|[1-9]?\d)){3}$/;
+      return pattern.test(ip.trim());
+    }
+
+    function ipToNumber(ip) {
+      if (!isValidIPv4(ip)) return 0;
+      return ip.split('.').reduce((acc, oct) => (acc << 8) + parseInt(oct, 10), 0);
     }
 
     function showScanningStatus() {
       const block = document.getElementById('scan-status-block');
       block.innerHTML = `
-        <div class=\"scan-status-row\">
-          <div class=\"spinner\"></div>
+        <div class="scan-status-row">
+          <div class="spinner"></div>
           <div>
-            <div>正在對設備 ID ${selectedDeviceId} 進行弱點掃描...</div>
-            <div class=\"hint\">此步驟可能需要數十秒，請勿關閉此頁面。</div>
+            <div>
+              <span class="status-badge badge-running">掃描中</span>
+              <span style="margin-left:8px;">正在對設備 ID ${selectedDeviceId} 進行弱點掃描。</span>
+            </div>
+            <div class="hint">此步驟可能需要數十秒，請勿關閉此頁面。</div>
           </div>
         </div>
       `;
@@ -352,27 +631,23 @@
       const block = document.getElementById('scan-status-block');
       if (!success) {
         block.innerHTML = `
-          <div class=\"scan-status-row\">
-            <div class=\"status-badge badge-failed\">失敗</div>
-            <div style=\"margin-left:8px;\">${msg || '掃描失敗，請稍後再試。'}</div>
+          <div class="scan-status-row">
+            <div class="status-badge badge-failed">失敗</div>
+            <div style="margin-left:8px;">${msg || '掃描失敗，請稍後再試。'}</div>
           </div>
         `;
       } else {
         block.innerHTML = `
-          <div class=\"scan-status-row\">
-            <div class=\"status-badge badge-completed\">完成</div>
-            <div style=\"margin-left:8px;\">掃描已完成，可查看下方結果與報告連結。</div>
+          <div class="scan-status-row">
+            <div class="status-badge badge-completed">完成</div>
+            <div style="margin-left:8px;">掃描已完成，可查看下方結果與報告連結。</div>
           </div>
         `;
       }
     }
 
-    async function startScan() {
+    async function doStartScan() {
       if (!selectedDeviceId || isScanning) return;
-
-      if (!confirm('啟動掃描可能需要一段時間，確定要繼續嗎？')) {
-        return;
-      }
 
       isScanning = true;
       document.getElementById('btn-start-scan').disabled = true;
@@ -400,7 +675,6 @@
         const data = await res.json();
         showScanFinishedStatus(true);
 
-        // 更新結果區塊
         document.getElementById('scan-result-block').style.display = 'block';
         document.getElementById('result-score').textContent =
           (data.risk_score !== undefined && data.risk_score !== null)
@@ -418,7 +692,7 @@
         const portsBody = document.getElementById('ports-body');
         portsBody.innerHTML = '';
         if (ports.length === 0) {
-          portsBody.innerHTML = '<tr><td colspan=\"2\">無開放的服務或無法取得資料。</td></tr>';
+          portsBody.innerHTML = '<tr><td colspan="2">無開放的服務或無法取得資料。</td></tr>';
         } else {
           ports.forEach(p => {
             const tr = document.createElement('tr');
@@ -430,7 +704,7 @@
         const reportLink = document.getElementById('result-report-link');
         if (data.scan_id) {
           reportLink.innerHTML = `
-            可前往 <a href=\"/scans/${data.scan_id}/html-report\" target=\"_blank\">查看此掃描詳細報告</a>，
+            可前往 <a href="/scans/${data.scan_id}/html-report" target="_blank">查看此掃描詳細報告</a>，
             或在「掃描歷史」頁面下載正式報告。
           `;
         } else {
@@ -438,11 +712,12 @@
         }
 
         // 掃完後重新載入設備清單（更新風險等級）
-        loadDevices();
+        await loadDevices();
 
       } catch (err) {
         console.error(err);
         showScanFinishedStatus(false, '掃描時發生錯誤，請稍後再試。');
+        openAlert('掃描時發生錯誤，請稍後再試。');
       } finally {
         isScanning = false;
         const btn = document.getElementById('btn-start-scan');
@@ -450,9 +725,55 @@
       }
     }
 
+    function startScan() {
+      if (!selectedDeviceId || isScanning) return;
+      openConfirm(
+        `將對設備 ID ${selectedDeviceId} 啟動弱點掃描。\n掃描過程可能需要一段時間，期間請勿關閉此頁面。`,
+        () => { doStartScan(); },
+        '確認啟動掃描'
+      );
+    }
+
+    async function loadDevices() {
+      try {
+        const res = await fetch('/devices');
+        const devices = await res.json();
+        devicesCache = devices;
+
+        // 如果 URL 上有 device_id 參數，優先預選
+        const urlParams = new URLSearchParams(window.location.search);
+        const preselectId = urlParams.get('device_id') ? Number(urlParams.get('device_id')) : null;
+        if (preselectId) {
+          selectedDeviceId = preselectId;
+        }
+
+        applyFiltersAndRender();
+      } catch (err) {
+        console.error(err);
+        openAlert('載入設備列表時發生錯誤，請稍後再試。');
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-      loadDevices();
       document.getElementById('btn-start-scan').addEventListener('click', startScan);
+      document.getElementById('device-search').addEventListener('input', applyFiltersAndRender);
+
+      document.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+          const field = th.getAttribute('data-sort-field');
+          if (field) setSort(field);
+        });
+      });
+
+      // Esc 關閉對話框
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' &&
+            !document.getElementById('dialog-overlay').classList.contains('hidden')) {
+          closeDialog();
+        }
+      });
+
+      loadDevices();
     });
   </script>
 </body>
