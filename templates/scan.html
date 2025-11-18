@@ -238,6 +238,43 @@
       margin-left: 6px;
       color: #fff;
     }
+    /* 掃描中用：不定長進度條（不用真實 %，純動畫） */
+    .progress-strip {
+      margin-top: 6px;
+      width: 180px;
+      height: 6px;
+      background: #eceff1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-strip-inner {
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(90deg, #42a5f5, #0D47A1);
+      border-radius: 999px;
+      animation: progress-indeterminate 1.2s infinite;
+    }
+    @keyframes progress-indeterminate {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(250%); }
+    }
+
+    /* 進度條 */
+    .progress-bar-container {
+      margin-top: 6px;
+      width: 220px;
+      height: 8px;
+      background: #eceff1;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #42a5f5, #0D47A1);
+      transition: width 0.4s ease;
+    }
+
     .badge-running { background-color: #0288d1; }
     .badge-completed { background-color: #2e7d32; }
     .badge-failed { background-color: #c62828; }
@@ -249,13 +286,16 @@
       font-size: 14px;
     }
     .result-grid {
+      /* 改成一行一個重點，垂直排版 */
       display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
+      flex-direction: column;
+      gap: 4px;
     }
     .result-item {
-      min-width: 160px;
+      min-width: 100%;
+      font-size: 14px;
     }
+
     .hint {
       font-size: 12px;
       color: #777;
@@ -392,7 +432,10 @@
               風險等級：<span id="result-level">-</span>
             </div>
             <div class="result-item">
-              弱點數量：<span id="result-count">-</span>
+              弱點項目數：<span id="result-count">-</span>
+            </div>
+            <div class="result-item">
+              相關 CVE 數量：<span id="result-cve-count">-</span>
             </div>
             <div class="result-item">
               開放 Port 數：<span id="result-openport-count">-</span>
@@ -430,6 +473,10 @@
     let devicesCache = [];
     let selectedDeviceId = null;
     let isScanning = false;
+    let scanProgress = 0;
+    let progressTimer = null;
+    let currentScanId = null;   // 目前正在掃的 scan 任務 ID
+
 
     // 排序狀態（與設備管理相同）
     let currentSortField = 'id';
@@ -621,11 +668,114 @@
               <span style="margin-left:8px;">正在對設備 ID ${selectedDeviceId} 進行弱點掃描。</span>
             </div>
             <div class="hint">此步驟可能需要數十秒，請勿關閉此頁面。</div>
+            <div class="progress-strip">
+              <div class="progress-strip-inner"></div>
+            </div>
           </div>
         </div>
       `;
       document.getElementById('scan-result-block').style.display = 'none';
     }
+
+
+
+    // 更新畫面上的進度條
+    function updateProgressBar() {
+      const bar = document.getElementById('scan-progress-bar');
+      if (!bar) return;
+      const pct = Math.max(0, Math.min(100, scanProgress || 0));
+      bar.style.width = pct + '%';
+    }
+
+
+    function startProgressPolling(scanId) {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+      }
+      progressTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`/scans/${scanId}/status`);
+          if (!res.ok) return;
+          const data = await res.json();
+
+          scanProgress = data.progress ?? 0;
+          updateProgressBar();
+
+          if (data.status === 'completed') {
+            stopProgressPolling();
+            isScanning = false;
+            document.getElementById('btn-start-scan').disabled = !selectedDeviceId;
+            showScanFinishedStatus(true);
+            fillScanResultFromStatus(data);
+            await loadDevices();   // 更新左邊表格的風險等級
+          } else if (data.status === 'failed') {
+            stopProgressPolling();
+            isScanning = false;
+            document.getElementById('btn-start-scan').disabled = !selectedDeviceId;
+            showScanFinishedStatus(false, data.message || '掃描失敗，請稍後再試。');
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }, 2000); // 每 2 秒問一次
+    }
+
+    function stopProgressPolling() {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+    }
+
+    function fillScanResultFromStatus(data) {
+      document.getElementById('scan-result-block').style.display = 'block';
+
+      const score = data.risk_score;
+      document.getElementById('result-score').textContent =
+        (score !== undefined && score !== null)
+          ? score.toFixed(1)
+          : '-';
+
+      document.getElementById('result-level').textContent = data.risk_level || '-';
+      document.getElementById('result-count').textContent =
+        (data.vulnerability_count !== undefined && data.vulnerability_count !== null)
+          ? data.vulnerability_count
+          : '-';
+
+      const cveSpan = document.getElementById('result-cve-count');
+      if (cveSpan) {
+        cveSpan.textContent =
+          (data.cve_count !== undefined && data.cve_count !== null)
+            ? data.cve_count
+            : '-';
+      }
+
+      const ports = Array.isArray(data.open_ports) ? data.open_ports : [];
+      document.getElementById('result-openport-count').textContent = ports.length;
+
+      const portsBody = document.getElementById('ports-body');
+      portsBody.innerHTML = '';
+      if (ports.length === 0) {
+        portsBody.innerHTML = '<tr><td colspan="2">無開放的服務或無法取得資料。</td></tr>';
+      } else {
+        ports.forEach(p => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${p.port}</td><td>${p.service || '-'}</td>`;
+          portsBody.appendChild(tr);
+        });
+      }
+
+      const reportLink = document.getElementById('result-report-link');
+      if (data.scan_id) {
+        reportLink.innerHTML = `
+          可前往 <a href="/scans/${data.scan_id}/html-report" target="_blank">查看此掃描詳細報告</a>，
+          或在「掃描歷史」頁面下載正式報告。
+        `;
+      } else {
+        reportLink.textContent = '';
+      }
+    }
+
 
     function showScanFinishedStatus(success, msg) {
       const block = document.getElementById('scan-status-block');
@@ -651,77 +801,48 @@
 
       isScanning = true;
       document.getElementById('btn-start-scan').disabled = true;
-      showScanningStatus();
 
       try {
-        const res = await fetch(`/devices/${selectedDeviceId}/scan`, {
+        // 1) 建立掃描任務，取得 scan_id
+        const initRes = await fetch(`/devices/${selectedDeviceId}/scan-init`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ scan_type: 'full' })
         });
 
-        if (!res.ok) {
-          let msg = '掃描失敗';
+        if (!initRes.ok) {
+          let msg = '建立掃描任務失敗';
           try {
-            const data = await res.json();
-            if (data.detail) msg = data.detail;
+            const d = await initRes.json();
+            if (d.detail) msg = d.detail;
           } catch (_) {}
-          showScanFinishedStatus(false, msg);
+          openAlert(msg);
           isScanning = false;
           document.getElementById('btn-start-scan').disabled = !selectedDeviceId;
           return;
         }
 
-        const data = await res.json();
-        showScanFinishedStatus(true);
+        // ✅ 這行是關鍵：把回傳的 JSON 解析出來
+        const initData = await initRes.json();
 
-        document.getElementById('scan-result-block').style.display = 'block';
-        document.getElementById('result-score').textContent =
-          (data.risk_score !== undefined && data.risk_score !== null)
-            ? data.risk_score.toFixed(1)
-            : '-';
-        document.getElementById('result-level').textContent = data.risk_level || '-';
-        document.getElementById('result-count').textContent =
-          (data.vulnerability_count !== undefined && data.vulnerability_count !== null)
-            ? data.vulnerability_count
-            : '-';
+        currentScanId = initData.scan_id;
+        scanProgress = 0;
+        showScanningStatus();   // 顯示「掃描中」＋進度條
+        updateProgressBar();
+        startProgressPolling(currentScanId);
 
-        const ports = Array.isArray(data.open_ports) ? data.open_ports : [];
-        document.getElementById('result-openport-count').textContent = ports.length;
-
-        const portsBody = document.getElementById('ports-body');
-        portsBody.innerHTML = '';
-        if (ports.length === 0) {
-          portsBody.innerHTML = '<tr><td colspan="2">無開放的服務或無法取得資料。</td></tr>';
-        } else {
-          ports.forEach(p => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${p.port}</td><td>${p.service || '-'}</td>`;
-            portsBody.appendChild(tr);
-          });
-        }
-
-        const reportLink = document.getElementById('result-report-link');
-        if (data.scan_id) {
-          reportLink.innerHTML = `
-            可前往 <a href="/scans/${data.scan_id}/html-report" target="_blank">查看此掃描詳細報告</a>，
-            或在「掃描歷史」頁面下載正式報告。
-          `;
-        } else {
-          reportLink.textContent = '';
-        }
-
-        // 掃完後重新載入設備清單（更新風險等級）
-        await loadDevices();
+        // 2) 觸發真正掃描（不用 await，讓它在背景跑）
+        fetch(`/scans/${currentScanId}/run`, {
+          method: 'POST'
+        }).catch(err => {
+          console.error('run scan error', err);
+        });
 
       } catch (err) {
         console.error(err);
-        showScanFinishedStatus(false, '掃描時發生錯誤，請稍後再試。');
-        openAlert('掃描時發生錯誤，請稍後再試。');
-      } finally {
+        openAlert('啟動掃描時發生錯誤，請稍後再試。');
         isScanning = false;
-        const btn = document.getElementById('btn-start-scan');
-        btn.disabled = !selectedDeviceId;
+        document.getElementById('btn-start-scan').disabled = !selectedDeviceId;
       }
     }
 

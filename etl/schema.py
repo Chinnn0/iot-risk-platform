@@ -49,6 +49,7 @@ class ScanTask(Base):
     started_at = Column(DateTime, default=datetime.utcnow)
     finished_at = Column(DateTime, nullable=True)
     status = Column(String(20), default="pending")  # pending / running / completed / failed
+    progress = Column(Integer, default=0)           # 0 ~ 100   ← 新增
 
     # 開啟的 port 數量
     total_open_ports = Column(Integer, default=0)

@@ -122,7 +122,37 @@
       }
     }
 
-    /* ---- Port 卡片總覽 ---- */
+    /* ---- 弱點總覽：摘要數字膠囊 ---- */
+    .overview-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 6px 0 10px;
+    }
+    .metric-pill {
+      flex: 0 0 auto;
+      min-width: 150px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e3f2fd;
+      border: 1px solid #bbdefb;
+    }
+    .metric-pill-label {
+      font-size: 11px;
+      color: #455a64;
+    }
+    .metric-pill-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #0D47A1;
+      margin-top: 2px;
+    }
+    /* 風險等級 high / critical 時，弱點數膠囊改成淡紅色提醒 */
+    .metric-pill.danger {
+      background: #ffebee;
+      border-color: #ef9a9a;
+    }
+
     .top-row {
       display: flex;
       justify-content: space-between;
@@ -226,8 +256,18 @@
       font-size: 11px;
       color: #4b5563;
       display: flex;
-      justify-content: space-between;
-      gap: 6px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .port-tile-count {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fff3e0;
+      color: #ef6c00;
+      font-size: 11px;
+    }
+    .port-tile.selected .port-tile-count {
+      background: #ffe0b2;
     }
 
     /* ---- Port 詳細區 ---- */
@@ -398,7 +438,8 @@
           -
         {% endif %}
       </div>
-      <div class="summary-item">總弱點數量：{{ stats.total }}</div>
+      <div class="summary-item">弱點項目數：{{ stats.total }}</div>
+      <div class="summary-item">相關 CVE 數量：{{ stats.cve_total }}</div>
     </div>
   </div>
 
@@ -448,11 +489,25 @@
       </div>
     </div>
 
-    <!-- 關鍵風險摘要 -->
-    <h3>關鍵風險摘要（Top 3 Port）</h3>
-    <div id="key-risk-summary" class="key-risk-section"></div>
+    <!-- 弱點摘要指標 -->
+    <div class="overview-strip">
+      <div class="metric-pill">
+        <div class="metric-pill-label">弱點項目數</div>
+        <div class="metric-pill-value">{{ stats.total }}</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-pill-label">相關 CVE 數量</div>
+        <div class="metric-pill-value">{{ stats.cve_total }}</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-pill-label">受影響 Port 數</div>
+        <div class="metric-pill-value" id="metric-port-count">-</div>
+      </div>
+    </div>
+
     <p class="hint">
-      依 Port 最高嚴重度與弱點數量自動挑選前三名，適合作為管理階層與報告摘要使用。
+      下方依 Port 彙整本次掃描的弱點項目，並依嚴重度排序顯示。顏色愈接近紅色代表風險愈高，
+      點選 Port 卡片可在右側查看詳細弱點、對應 CVE 與修補建議。
     </p>
 
     <!-- Port 卡片網格 -->
@@ -506,10 +561,10 @@
   // -------- 嚴重度圖表 --------
   function initSeverityChart() {
     const stats = {
-      critical: {{ stats.critical or 0 }},
-      high: {{ stats.high or 0 }},
-      medium: {{ stats.medium or 0 }},
-      low: {{ stats.low or 0 }}
+      critical: Number("{{ stats.critical or 0 }}"),
+      high:    Number("{{ stats.high    or 0 }}"),
+      medium:  Number("{{ stats.medium  or 0 }}"),
+      low:     Number("{{ stats.low     or 0 }}"),
     };
     const ctx = document.getElementById("severityChart");
     if (!ctx) return;
@@ -691,6 +746,14 @@
         return list;
     }
 
+    // 更新「受影響 Port 數」膠囊
+  function updatePortMetric(ports) {
+    const el = document.getElementById("metric-port-count");
+    if (!el) return;
+    // 只算有 port 號碼的（其餘歸在「其他通訊／設定風險」）
+    const count = ports.filter(p => p.portNum !== null).length;
+    el.textContent = count;
+  }
 
   // -------- 關鍵風險摘要 --------
   function buildKeyRiskSummary(ports) {
@@ -776,7 +839,7 @@
 
       const meta = document.createElement("div");
       meta.className = "port-tile-meta";
-      meta.innerHTML = `<span>弱點：${p.totalCount} 筆</span>`;
+      meta.innerHTML = `<span class="port-tile-count">弱點 ${p.totalCount} 項</span>`;
 
       card.appendChild(header);
       card.appendChild(svc);
@@ -1013,7 +1076,7 @@
     initExportCsv();
 
     const ports = buildPortsData();
-    buildKeyRiskSummary(ports);
+    updatePortMetric(ports);
     buildPortGrid(ports);
   });
 </script>

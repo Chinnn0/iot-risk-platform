@@ -1,10 +1,10 @@
 import os
-
+import pdfkit
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Literal, List
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Depends, HTTPException, Response, Request, Query
+from fastapi import FastAPI, Depends, HTTPException, Response, Request, Query, BackgroundTasks
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import func, case
@@ -26,6 +26,25 @@ from risk.device_fingerprint import build_device_profile   # ★ 新增：設備
 app = FastAPI(title="IoT Risk Platform")
 templates = Jinja2Templates(directory="templates")
 
+WKHTMLTOPDF_CMD = r"C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe"
+PDFKIT_CONFIG = pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF_CMD)
+
+def html_to_pdf_with_pdfkit(html_str: str, output_path: str) -> str:
+    options = {
+        "encoding": "UTF-8",
+        "page-size": "A4",
+        "margin-top": "10mm",
+        "margin-right": "10mm",
+        "margin-bottom": "10mm",
+        "margin-left": "10mm",
+    }
+    pdfkit.from_string(
+        html_str,
+        output_path,
+        configuration=PDFKIT_CONFIG,
+        options=options,
+    )
+    return output_path
 
 # 啟動時建立資料表
 init_db()
@@ -217,6 +236,160 @@ def list_scans(db: Session = Depends(get_db)):
     scans = db.query(ScanTask).all()
     return scans
 
+@app.get("/scans/export-pdf")
+def export_scans_pdf(
+    request: Request,
+    scan_id: Optional[List[int]] = Query(default=None, alias="scan_id"),
+    db: Session = Depends(get_db),
+):
+    """
+    匯出掃描紀錄成 PDF。
+    - 有帶 ?scan_id=1&scan_id=2 就匯出選取的那幾筆
+    - 沒帶就匯出全部掃描
+    """
+    ids = scan_id or []
+
+    q = (
+        db.query(ScanTask, DeviceModel)
+        .join(DeviceModel, DeviceModel.id == ScanTask.device_id)
+        .order_by(ScanTask.started_at.desc())
+    )
+    if ids:
+        q = q.filter(ScanTask.id.in_(ids))
+
+    rows = q.all()
+    if not rows:
+        raise HTTPException(status_code=400, detail="沒有符合條件的掃描可以匯出")
+
+    tz_tw = ZoneInfo("Asia/Taipei")
+
+    def to_tw(dt: Optional[datetime]) -> Optional[str]:
+        if not dt:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(tz_tw).strftime("%Y/%m/%d %H:%M:%S")
+
+    scans_for_tpl = []
+    devices_map: dict[int, dict] = {}
+
+    total_scores: List[float] = []
+    total_vuln_high = total_vuln_medium = total_vuln_low = 0
+    no_score_scans = 0
+
+    for s, dev in rows:
+        score = s.risk_score
+        if score is not None:
+            total_scores.append(score)
+        else:
+            no_score_scans += 1
+
+        vh = s.vuln_high or 0
+        vm = s.vuln_medium or 0
+        vl = s.vuln_low or 0
+        total_vuln_high += vh
+        total_vuln_medium += vm
+        total_vuln_low += vl
+
+        scans_for_tpl.append(
+            {
+                "id": s.id,
+                "device_name": dev.name if dev else f"Device {s.device_id}",
+                "device_ip": dev.ip_address if dev else "",
+                "started_at_tw": to_tw(s.started_at),
+                "finished_at_tw": to_tw(s.finished_at),
+                "risk_score": score,
+                "risk_level": s.risk_level,
+                "status": s.status,
+                "vuln_high": vh,
+                "vuln_medium": vm,
+                "vuln_low": vl,
+            }
+        )
+
+        if dev:
+            d = devices_map.get(dev.id)
+            finished_at = s.finished_at or s.started_at
+            finished_tw = to_tw(finished_at)
+            if not d:
+                devices_map[dev.id] = {
+                    "name": dev.name,
+                    "ip": dev.ip_address,
+                    "location": dev.location,
+                    "criticality": dev.criticality,
+                    "scan_count": 1,
+                    "max_score": score or 0,
+                    "last_scan_tw": finished_tw,
+                    "vuln_high": vh,
+                    "vuln_medium": vm,
+                    "vuln_low": vl,
+                    "summary": "",
+                }
+            else:
+                d["scan_count"] += 1
+                if score is not None:
+                    d["max_score"] = max(d["max_score"], score)
+                d["last_scan_tw"] = finished_tw
+                d["vuln_high"] += vh
+                d["vuln_medium"] += vm
+                d["vuln_low"] += vl
+
+    devices_for_tpl = list(devices_map.values())
+
+    max_score = max(total_scores) if total_scores else 0
+    avg_score = round(sum(total_scores) / len(total_scores), 1) if total_scores else 0.0
+
+    overall = {
+        "total_scans": len(scans_for_tpl),
+        "total_devices": len(devices_for_tpl),
+        "max_score": max_score,
+        "avg_score": avg_score,
+        "vuln_high": total_vuln_high,
+        "vuln_medium": total_vuln_medium,
+        "vuln_low": total_vuln_low,
+        "no_score_scans": no_score_scans,
+    }
+
+    filters = {"status": None, "risk_level": None, "keyword": ""}
+
+    recommendations = {
+        "top3": [
+            "優先處理風險分數最高的設備，追蹤其修補進度。",
+            "關閉或加強保護未加密的管理介面與高風險通訊協定。",
+            "針對高風險設備安排韌體更新與密碼強化。",
+        ],
+        "followup": [
+            "建立固定的掃描排程，定期更新本報告。",
+            "將 IoT 設備依重要性分區，降低單一設備遭入侵時的影響範圍。",
+        ],
+    }
+
+    context = {
+        "generated_at": datetime.now(tz_tw).strftime("%Y/%m/%d %H:%M:%S"),
+        "generated_by": "系統帳號",
+        "filters": filters,
+        "overall": overall,
+        "scans": scans_for_tpl,
+        "devices": devices_for_tpl,
+        "recommendations": recommendations,
+    }
+
+    template = templates.env.get_template("scan_history_export.html")
+    html_str = template.render(**context)
+
+    tmp_dir = os.path.abspath(os.path.join(os.getcwd(), "tmp_reports"))
+    os.makedirs(tmp_dir, exist_ok=True)
+
+    filename = f"scan_history_export_{datetime.now(tz_tw).strftime('%Y%m%d_%H%M%S')}.pdf"
+    pdf_path = os.path.join(tmp_dir, filename)
+
+    html_to_pdf_with_pdfkit(html_str, pdf_path)
+
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        filename=filename,
+    )
 
 @app.get("/scans/{scan_id}")
 def get_scan(scan_id: int, db: Session = Depends(get_db)):
@@ -225,6 +398,7 @@ def get_scan(scan_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="找不到此掃描紀錄")
     vulns = db.query(Vulnerability).filter(Vulnerability.scan_id == scan_id).all()
     return {"scan": scan, "vulnerabilities": vulns}
+
 
 
 @app.patch("/scans/{scan_id}/handling")
@@ -248,11 +422,29 @@ def update_scan_handling(
     db.refresh(scan)
     return scan
 
+@app.delete("/scans/{scan_id}")
+def delete_scan(scan_id: int, db: Session = Depends(get_db)):
+    """
+    刪除單一掃描紀錄，並一併移除該次掃描的弱點資料與 AI 報告。
+    不會刪除設備本身。
+    """
+    scan = db.query(ScanTask).filter(ScanTask.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="找不到此掃描紀錄")
+
+    # 刪除弱點與 AI 報告
+    db.query(Vulnerability).filter(Vulnerability.scan_id == scan_id).delete()
+    db.query(AIReport).filter(AIReport.scan_id == scan_id).delete()
+
+    db.delete(scan)
+    db.commit()
+
+    return {"detail": "掃描紀錄已刪除"}
 
 # ---------- 對設備發起掃描（含 CVE enrichment） ----------
 
-@app.post("/devices/{device_id}/scan")
-def run_device_scan(
+@app.post("/devices/{device_id}/scan-init")
+def init_scan_task(
     device_id: int,
     body: ScanCreate,
     db: Session = Depends(get_db),
@@ -261,126 +453,167 @@ def run_device_scan(
     if not device:
         raise HTTPException(status_code=404, detail="設備不存在")
 
-    started = datetime.utcnow()
-
-    # 1) 執行掃描（目前用自家 Python engine）
-    open_ports, findings = run_scan(
-        target_ip=device.ip_address,
-        scan_type=body.scan_type,
-    )
-
-    # 2) 建立 ScanTask 紀錄（先標註 running）
     scan = ScanTask(
         device_id=device.id,
         scan_type=body.scan_type,
-        started_at=started,
-        status="running",
-        total_open_ports=len(open_ports),
+        started_at=datetime.utcnow(),
+        status="pending",
+        progress=0,
     )
     db.add(scan)
-    db.flush()  # 讓 scan.id 產生出來
-
-    vulns: List[Vulnerability] = []
-
-    # 3) 存原本掃描出的弱點
-    for f in findings:
-        vuln = Vulnerability(
-            scan_id=scan.id,
-            device_id=device.id,
-            severity=f.severity,
-            category=f.category,
-            port=f.port,
-            service=f.service,
-            description=f.description,
-            evidence=f.evidence,
-            suggestion=f.suggestion,
-            cve_id=getattr(f, "cve_id", None),
-            cvss_base_score=getattr(f, "cvss_base_score", None),
-            source=getattr(f, "source", None),
-        )
-        db.add(vuln)
-        vulns.append(vuln)
-
-    # 4) 呼叫 NVD API 做 CVE enrichment（不讓失敗影響主要流程）
-    try:
-        device_info = {
-        "id": device.id,
-        "name": device.name,
-        "ip_address": device.ip_address,
-        "device_type": device.device_type,
-        "location": device.location,
-        "criticality": device.criticality,
-        "os": device.os,
-        "cpe": device.cpe,   # 🔹 新增這行
-        }
-        # ★ 利用 open_ports + 上面資訊做設備指紋
-        profile = build_device_profile(device_info, open_ports)
-        device_info["device_profile"] = profile  # 傳給 cve_enricher 用
-        cve_vuln_dicts = enrich_findings_with_cves(device_info, findings)
-
-        for cv in cve_vuln_dicts:
-            cve_vuln = Vulnerability(
-                scan_id=scan.id,
-                device_id=device.id,
-                severity=cv["severity"],
-                category=cv["category"],  # 一般會是 "CVE"
-                port=cv["port"],
-                service=cv["service"],
-                description=cv["description"],
-                evidence=None,  # NVD 不會有你的實際封包證據
-                suggestion=cv["suggestion"],
-                cve_id=cv.get("cve_id"),
-                cvss_base_score=cv.get("cvss_base_score"),
-                source=cv.get("source", "nvd_api"),
-            )
-            db.add(cve_vuln)
-            vulns.append(cve_vuln)
-    except Exception as e:
-        print("【DEBUG】CVE enrichment 失敗：", repr(e))
-
-    # 5) 用「全部 vulns（含 CVE）」算風險分數
-    risk_score, risk_level, counts = compute_risk(
-        device_criticality=device.criticality,
-        vulns=vulns,
-    )
-
-    scan.risk_score = risk_score
-    scan.risk_level = risk_level
-    scan.vuln_critical = counts.get("critical", 0)
-    scan.vuln_high = counts.get("high", 0)
-    scan.vuln_medium = counts.get("medium", 0)
-    scan.vuln_low = counts.get("low", 0)
-    scan.finished_at = datetime.utcnow()
-    scan.status = "completed"
-
-    # 6) 更新 Device 的最後風險資訊（dashboard 用）
-    device.last_risk_score = risk_score
-    device.last_risk_level = risk_level
-    if risk_level == "high":
-        device.status = "critical"
-    elif risk_level == "medium":
-        device.status = "warning"
-    elif risk_level == "low":
-        device.status = "online"
-    else:
-        device.status = "unknown"
-
     db.commit()
     db.refresh(scan)
-    db.refresh(device)
 
-    return {
-        "message": "掃描完成",
-        "scan_id": scan.id,
-        "device_id": device.id,
-        "risk_score": risk_score,
-        "risk_level": risk_level,
-        "vulnerability_count": len(vulns),  # 包含 CVE 在內
-        "open_ports": [
-            {"port": p.port, "service": p.service}
-            for p in open_ports
-        ],
-    }
+    return {"scan_id": scan.id}
+
+@app.post("/scans/{scan_id}/run")
+def run_scan_job(
+    scan_id: int,
+    db: Session = Depends(get_db),
+):
+    # 0) 取出既有的 ScanTask 與對應設備
+    scan = db.query(ScanTask).filter(ScanTask.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="找不到此掃描任務")
+
+    device = db.query(DeviceModel).filter(DeviceModel.id == scan.device_id).first()
+    if not device:
+        raise HTTPException(status_code=404, detail="設備不存在")
+
+    started = datetime.utcnow()
+
+    try:
+        # 1) 標記掃描開始，progress = 5%
+        scan.started_at = started
+        scan.status = "running"
+        scan.progress = 5
+        db.commit()
+
+        # 2) 執行掃描（用你的 Python engine）
+        open_ports, findings = run_scan(
+            target_ip=device.ip_address,
+            scan_type=scan.scan_type or "full",
+        )
+        scan.total_open_ports = len(open_ports)
+        scan.progress = 35      # 掃 port / 初步 finding 完成
+        db.commit()
+
+        vulns: List[Vulnerability] = []
+
+        # 3) 存原本掃描出的弱點
+        for f in findings:
+            vuln = Vulnerability(
+                scan_id=scan.id,
+                device_id=device.id,
+                severity=f.severity,
+                category=f.category,
+                port=f.port,
+                service=f.service,
+                description=f.description,
+                evidence=f.evidence,
+                suggestion=f.suggestion,
+                cve_id=getattr(f, "cve_id", None),
+                cvss_base_score=getattr(f, "cvss_base_score", None),
+                source=getattr(f, "source", None),
+            )
+            db.add(vuln)
+            vulns.append(vuln)
+
+        db.commit()
+        scan.progress = 55      # 弱點寫入 DB 完成
+        db.commit()
+
+        # 4) 呼叫 NVD / 本地 DB 做 CVE enrichment（不讓失敗影響主要流程）
+        try:
+            device_info = {
+                "id": device.id,
+                "name": device.name,
+                "ip_address": device.ip_address,
+                "device_type": device.device_type,
+                "location": device.location,
+                "criticality": device.criticality,
+                "os": device.os,
+                "cpe": device.cpe,
+            }
+            # 利用 open_ports + 上面資訊做設備指紋
+            profile = build_device_profile(device_info, open_ports)
+            device_info["device_profile"] = profile  # 傳給 cve_enricher 用
+
+            cve_vuln_dicts = enrich_findings_with_cves(device_info, findings)
+
+            for cv in cve_vuln_dicts:
+                cve_vuln = Vulnerability(
+                    scan_id=scan.id,
+                    device_id=device.id,
+                    severity=cv["severity"],
+                    category=cv["category"],  # 一般會是 "CVE"
+                    port=cv["port"],
+                    service=cv["service"],
+                    description=cv["description"],
+                    evidence=None,  # NVD / 本地 CVE 不會有你的實際封包證據
+                    suggestion=cv["suggestion"],
+                    cve_id=cv.get("cve_id"),
+                    cvss_base_score=cv.get("cvss_base_score"),
+                    source=cv.get("source", "nvd_api"),
+                )
+                db.add(cve_vuln)
+                vulns.append(cve_vuln)
+
+            db.commit()
+        except Exception as e:
+            print("【DEBUG】CVE enrichment 失敗：", repr(e))
+            db.rollback()
+
+        scan.progress = 80      # CVE enrichment 結束
+        db.commit()
+
+        # 5) 用「全部 vulns（含 CVE）」算風險分數
+        risk_score, risk_level, counts = compute_risk(
+            device_criticality=device.criticality,
+            vulns=vulns,
+        )
+
+        # 5-1) 拆分「弱點項目」與「CVE 數量」
+        non_cve_vulns = [v for v in vulns if (v.category or "").upper() != "CVE"]
+        cve_vulns = [v for v in vulns if (v.category or "").upper() == "CVE"]
+
+        scan.risk_score = risk_score
+        scan.risk_level = risk_level
+        scan.vuln_critical = counts.get("critical", 0)
+        scan.vuln_high = counts.get("high", 0)
+        scan.vuln_medium = counts.get("medium", 0)
+        scan.vuln_low = counts.get("low", 0)
+        scan.finished_at = datetime.utcnow()
+        scan.status = "completed"
+        scan.progress = 100     # ✅ 完成
+
+        # 6) 更新 Device 的最後風險資訊（dashboard 用）
+        device.last_risk_score = risk_score
+        device.last_risk_level = risk_level
+        if risk_level == "high":
+            device.status = "critical"
+        elif risk_level == "medium":
+            device.status = "warning"
+        elif risk_level == "low":
+            device.status = "online"
+        else:
+            device.status = "unknown"
+
+        db.commit()
+        db.refresh(scan)
+        db.refresh(device)
+
+        # 這支 API 主要是給後端跑掃描用，前端狀態用 /scans/{id}/status 取得
+        return {"message": "掃描完成", "scan_id": scan.id}
+
+    except Exception as e:
+        db.rollback()
+        scan.status = "failed"
+        scan.progress = 0
+        scan.finished_at = datetime.utcnow()
+        db.commit()
+        print("【ERROR】run_scan_job 失敗：", repr(e))
+        raise
 
 
 @app.get("/devices/{device_id}/scans")
@@ -441,6 +674,52 @@ def get_device_scan_trend(device_id: int, db: Session = Depends(get_db)):
         "device_name": device.name,
         "trend": trend,
     }
+
+@app.get("/scans/{scan_id}/status")
+def get_scan_status(scan_id: int, db: Session = Depends(get_db)):
+    scan = db.query(ScanTask).filter(ScanTask.id == scan_id).first()
+    if not scan:
+        raise HTTPException(status_code=404, detail="找不到此掃描任務")
+
+    # 先準備基本欄位
+    result = {
+        "scan_id": scan.id,
+        "device_id": scan.device_id,
+        "status": scan.status,
+        "progress": scan.progress or 0,
+        "risk_score": scan.risk_score,
+        "risk_level": scan.risk_level,
+        "vulnerability_count": 0,
+        "cve_count": 0,
+        "open_ports": [],
+    }
+
+    # 還在 pending / running 的時候，可能還沒任何弱點資料，可以直接回傳
+    if scan.status in ("pending", "running"):
+        return result
+
+    # 已完成或失敗：計算弱點統計 & 開放 Port
+    vulns = db.query(Vulnerability).filter(Vulnerability.scan_id == scan.id).all()
+
+    non_cve = [v for v in vulns if (v.category or "").upper() != "CVE"]
+    cves = [v for v in vulns if (v.category or "").upper() == "CVE"]
+    result["vulnerability_count"] = len(non_cve)
+    result["cve_count"] = len(cves)
+
+    # 由 vulnerabilities 推回 Port 清單（依 port 分組）
+    port_map = {}
+    for v in vulns:
+        if v.port is None:
+            continue
+        if v.port not in port_map:
+            port_map[v.port] = v.service or ""
+
+    result["open_ports"] = [
+        {"port": p, "service": svc}
+        for p, svc in sorted(port_map.items(), key=lambda x: x[0])
+    ]
+
+    return result
 
 
 # ---------- AI 報告 ----------
@@ -709,16 +988,24 @@ def get_html_report(scan_id: int, request: Request, db: Session = Depends(get_db
         reverse=True,
     )
 
-    # 2) 做統計資料（用排序後的列表也可以）
-    sev_counts = Counter((v.severity or "medium").lower() for v in vulns_sorted)
+    # ✅ 拆成「非 CVE 弱點項目」與「CVE 類型」
+    non_cve_vulns = [v for v in vulns_sorted if (v.category or "").upper() != "CVE"]
+    cve_vulns = [v for v in vulns_sorted if (v.category or "").upper() == "CVE"]
+
+    # 2) 做統計資料（只看非 CVE 的弱點項目）
+    sev_counts = Counter((v.severity or "medium").lower() for v in non_cve_vulns)
     stats = {
-        "total": len(vulns_sorted),
+        # ✅ 弱點項目數：不包含 CVE
+        "total": len(non_cve_vulns),
         "critical": sev_counts.get("critical", 0),
         "high": sev_counts.get("high", 0),
         "medium": sev_counts.get("medium", 0),
         "low": sev_counts.get("low", 0),
+        # ✅ 額外回傳 CVE 數量，給報告抬頭顯示
+        "cve_total": len(cve_vulns),
         "has_pentest": any((v.source or "").startswith("pentest") for v in vulns_sorted),
     }
+
 
     # 3) 渲染 templates/scan_report.html
     return templates.TemplateResponse(
