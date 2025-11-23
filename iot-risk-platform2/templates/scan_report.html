@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <title>弱點掃描報告 - {{ device.name }} ({{ device.ip_address }})</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #1f2933;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 16px 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      opacity: 0.9;
+    }
+    .container {
+      padding: 24px 20px 40px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 18px;
+      color: #0D47A1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: #0D47A1;
+    }
+    .tag-muted {
+      font-size: 11px;
+      color: #64748b;
+      border-radius: 999px;
+      padding: 2px 8px;
+      background: #e2e8f0;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px 24px;
+      font-size: 14px;
+      margin-top: 6px;
+    }
+    .summary-item {
+      min-height: 22px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #edf1f5;
+      text-align: left;
+    }
+    th {
+      background: #f3f7fc;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    tbody tr:nth-child(even) {
+      background: #fafbff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge-critical {
+      background: #ffebee;
+      color: #b71c1c;
+      border-color: #b71c1c;
+    }
+    .badge-high {
+      background: #fff3e0;
+      color: #d84315;
+      border-color: #d84315;
+    }
+    .badge-medium {
+      background: #fff8e1;
+      color: #f57c00;
+      border-color: #f57c00;
+    }
+    .badge-low {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border-color: #2e7d32;
+    }
+    .badge-priority {
+      background: #e0f2f1;
+      color: #00695c;
+      border-color: #00796b;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 8px;
+    }
+    .severity-layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .severity-chart-wrapper {
+      max-width: 220px;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) {
+      .severity-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .overview-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 6px 0 10px;
+    }
+    .metric-pill {
+      flex: 0 0 auto;
+      min-width: 150px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e3f2fd;
+      border: 1px solid #bbdefb;
+    }
+    .metric-pill-label {
+      font-size: 11px;
+      color: #455a64;
+    }
+    .metric-pill-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #0D47A1;
+      margin-top: 2px;
+    }
+    .metric-pill.danger {
+      background: #ffebee;
+      border-color: #ef9a9a;
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .actions-row {
+      display: none;
+    }
+    .btn-outline {
+      border-radius: 999px;
+      border: 1px solid #0D47A1;
+      background: #fff;
+      color: #0D47A1;
+      font-size: 12px;
+      padding: 6px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-outline:hover {
+      background: #e3f2fd;
+    }
+    .btn-outline:active {
+      transform: translateY(1px);
+    }
+
+    .port-report-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .port-report-card {
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f9fafb;
+      padding: 12px 14px 14px;
+    }
+    .port-report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .port-report-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .port-report-subtitle {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .port-report-badges {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .port-report-body {
+      margin-top: 8px;
+    }
+    .port-report-section {
+      margin-top: 8px;
+    }
+    .port-report-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .remediation-box {
+      border-radius: 8px;
+      border-left: 4px solid #0D47A1;
+      background: #f1f5f9;
+      padding: 8px 10px;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .remediation-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .card {
+        box-shadow: none;
+        border: 1px solid #e5e7eb;
+      }
+      header {
+        box-shadow: none;
+      }
+      .badge-critical,
+      .badge-high,
+      .badge-medium,
+      .badge-low {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border-radius: 999px;
+        border-width: 1px;
+        border-style: solid;
+        padding: 1px 6px;
+      }
+      .badge-critical { border-color: #b71c1c; }
+      .badge-high     { border-color: #d32f2f; }
+      .badge-medium   { border-color: #f57c00; }
+      .badge-low      { border-color: #388e3c; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>弱點掃描報告</h1>
+  <p>設備：{{ device.name }} ({{ device.ip_address }})</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>掃描基本資訊 <span class="tag-muted">IoT 資安設備風險評估</span></h2>
+    <div class="summary-grid">
+      <div class="summary-item">掃描 ID：{{ scan.id }}</div>
+      <div class="summary-item">設備 ID：{{ device.id }}</div>
+      <div class="summary-item">
+        開始時間：
+        <span class="dt-tw" data-datetime="{{ scan.started_at }}">{{ scan.started_at }}</span>
+      </div>
+      <div class="summary-item">
+        結束時間：
+        <span class="dt-tw" data-datetime="{{ scan.finished_at }}">{{ scan.finished_at or '-' }}</span>
+      </div>
+      <div class="summary-item">
+        風險分數：
+        {{ '%.1f' % scan.risk_score if scan.risk_score is not none else '-' }}
+      </div>
+      <div class="summary-item">
+        風險等級：
+        {% if scan.risk_level %}
+          <span class="badge badge-{{ scan.risk_level|lower }}">{{ scan.risk_level }}</span>
+        {% else %}
+          -
+        {% endif %}
+      </div>
+      <div class="summary-item">弱點項目數：{{ stats.total }}</div>
+      <div class="summary-item">相關 CVE 數量：{{ stats.cve_total }}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>嚴重度統計</h2>
+    <div class="severity-layout">
+      <div>
+        <table>
+          <thead>
+          <tr>
+            <th>等級</th>
+            <th>數量</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr><td>critical</td><td>{{ stats.critical }}</td></tr>
+          <tr><td>high</td><td>{{ stats.high }}</td></tr>
+          <tr><td>medium</td><td>{{ stats.medium }}</td></tr>
+          <tr><td>low</td><td>{{ stats.low }}</td></tr>
+          </tbody>
+        </table>
+        <p class="hint">
+          嚴重度依 CVSS 或平台規則轉換；可搭配下方各 Port 報告卡片與修補建議安排優先順序。
+        </p>
+      </div>
+      <div>
+        <h3>嚴重度分布圖</h3>
+        <div class="severity-chart-wrapper">
+          <canvas id="severityChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="top-row">
+      <h2>
+        弱點總覽
+        <span class="tag-muted">依 Port 與主要弱點類別彙整</span>
+      </h2>
+    </div>
+
+    <div class="overview-strip">
+      <div class="metric-pill">
+        <div class="metric-pill-label">弱點項目數</div>
+        <div class="metric-pill-value">{{ stats.total }}</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-pill-label">相關 CVE 數量</div>
+        <div class="metric-pill-value">{{ stats.cve_total }}</div>
+      </div>
+      <div class="metric-pill">
+        <div class="metric-pill-label">受影響 Port 數</div>
+        <div class="metric-pill-value" id="metric-port-count">-</div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:14px;">Port / 類別報告卡片</h3>
+    <div id="port-report-cards" class="port-report-list"></div>
+
+    <div id="vuln-data" style="display:none;">
+      {% for v in vulns %}
+        {% set sev = (v.severity or 'medium')|lower %}
+        <div class="vuln-item"
+             data-severity="{{ sev }}"
+             data-port="{{ v.port if v.port is not none else '' }}"
+             data-service="{{ v.service or '' }}"
+             data-category="{{ v.category or '' }}"
+             data-cve="{{ v.cve_id or '' }}">
+          <span class="desc">{{ v.description or '' }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  function parseUtcToTaipei(isoString) {
+    if (!isoString || isoString === "-") return null;
+    let s = String(isoString);
+    if (!/[Zz]|[+\-]\d{2}:\d{2}$/.test(s)) {
+      s += "Z";
+    }
+    const dt = new Date(s);
+    if (isNaN(dt.getTime())) return null;
+    return dt;
+  }
+
+  function formatToTaipeiString(dt) {
+    if (!dt) return "-";
+    return dt.toLocaleString("zh-Hant-TW", {
+      timeZone: "Asia/Taipei",
+      hour12: false
+    });
+  }
+
+  function initSeverityChart() {
+    const stats = {
+      critical: Number("{{ stats.critical or 0 }}"),
+      high:    Number("{{ stats.high    or 0 }}"),
+      medium:  Number("{{ stats.medium  or 0 }}"),
+      low:     Number("{{ stats.low     or 0 }}"),
+    };
+    const ctx = document.getElementById("severityChart");
+    if (!ctx) return;
+
+    const data = {
+      labels: ["critical", "high", "medium", "low"],
+      datasets: [{
+        data: [stats.critical, stats.high, stats.medium, stats.low]
+      }]
+    };
+
+    new Chart(ctx, {
+      type: "doughnut",
+      data,
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: { position: "bottom" }
+        }
+      }
+    });
+  }
+
+  const sevOrder = { critical: 4, high: 3, medium: 2, low: 1 };
+
+  const REMEDIATION_MAP = {
+    "HIGH_RISK_PORT_GROUP_OPEN": "盤點該設備上實際需要對外提供的服務，關閉不必要的高風險服務（例：telnet、未加密的 HTTP/FTP）；必要服務僅允許內網或管理 VLAN 存取，並搭配 ACL / 防火牆限制來源。",
+    "HTTP_NO_TLS": "將管理介面由 HTTP 改為 HTTPS（TLS 1.2 以上）；若設備支援，關閉未加密的 HTTP 服務，或僅於受控管理網段啟用。",
+    "HTTP_MISSING_SECURITY_HEADERS": "補強常見安全標頭（例如 HSTS、X-Frame-Options、X-Content-Type-Options、Content-Security-Policy），降低被點擊劫持、XSS、MIME 混淆等風險。",
+    "TELNET_OPEN": "停用 Telnet 管理介面並改用 SSH；若無法關閉，至少限制可連線的來源 IP、啟用強密碼政策，並定期稽核帳號。",
+    "FTP_OPEN": "避免使用明文 FTP；若僅用於管理，改採 SFTP / FTPS；關閉匿名登入，並限制帳號權限與來源。",
+    "SSH_WEAK_CONFIG": "關閉 SSHv1 與弱加密演算法，只保留強加密套件與安全 MAC；啟用金鑰登入或強密碼，並限制管理來源 IP。",
+    "MQTT_ANONYMOUS": "關閉匿名連線，啟用帳號密碼或憑證驗證；搭配 TLS 保護傳輸內容，並對 topic 權限做最小化設定。",
+    "OPEN_MANAGEMENT_INTERFACE": "將 Web / SSH / Telnet 等管理介面移至管理 VLAN 或透過 VPN 存取；關閉對公網的直接暴露，並搭配多因子驗證與存取控管。",
+    "DEFAULT_PASSWORD": "強制變更預設帳密，避免共用管理帳號；導入密碼長度與複雜度政策，並建立帳號管理流程。",
+    "WEAK_PASSWORD_POLICY": "設定密碼長度、複雜度與定期變更要求；避免重複使用舊密碼，並限制登入失敗次數以降低暴力破解風險。",
+    "OUTDATED_FIRMWARE": "定期檢查設備韌體版本與安全公告；規劃維護時窗更新韌體，並在更新前後進行功能與安全性驗證。",
+    "_DEFAULT": "檢閱此弱點對應的服務用途，關閉不必要服務、強化存取控制（來源 IP、帳號權限）、啟用加密與身分驗證，並搭配最新韌體與安全設定。"
+  };
+
+  function getRemediationText(category) {
+    if (!category) {
+      return REMEDIATION_MAP["_DEFAULT"];
+    }
+
+    const key = String(category).toUpperCase();
+
+    if (REMEDIATION_MAP[category]) {
+      return REMEDIATION_MAP[category];
+    }
+
+    if (key.includes("HTTP") || key.includes("WEB")) {
+      return "針對 Web / HTTP 類弱點，建議關閉不必要的管理介面與測試功能，強制使用 HTTPS (TLS 1.2 以上)，補強常見安全標頭與存取控制，避免介面直接暴露在公網。";
+    }
+
+    if (key.includes("TELNET") || key.includes("SSH")) {
+      return "針對遠端管理服務，建議停用 Telnet 或其他明文協定，統一改用 SSH 並限制可連線來源 IP，搭配強密碼或金鑰登入，並定期稽核管理帳號。";
+    }
+
+    if (key.includes("FTP")) {
+      return "針對檔案傳輸服務，建議避免使用明文 FTP，改採 SFTP / FTPS，關閉匿名登入與多餘帳號，並限制帳號權限及來源 IP。";
+    }
+
+    if (key.includes("MQTT") || key.includes("AMQP")) {
+      return "針對 MQTT / 訊息佇列類服務，建議關閉匿名登入、啟用帳號密碼或憑證驗證，搭配 TLS 保護傳輸，並以最小權限配置 topic 存取控制。";
+    }
+
+    if (key.includes("PASSWORD") || key.includes("ACCOUNT") || key.includes("AUTH")) {
+      return "針對帳號與密碼相關弱點，建議移除預設帳密、導入強密碼與鎖定機制，避免共用管理帳號，並定期檢視未使用帳號。";
+    }
+
+    if (key.includes("FIRMWARE") || key.includes("VERSION") || key.includes("OUTDATED")) {
+      return "針對版本與韌體相關弱點，建議建立韌體版本盤點與更新流程，確認廠商安全公告，於維護時窗內進行升級並驗證功能與安全性。";
+    }
+
+    return REMEDIATION_MAP["_DEFAULT"];
+  }
+
+  function buildPortsData() {
+    const items = Array.from(document.querySelectorAll("#vuln-data .vuln-item"));
+    const ports = {};
+    window.__globalCves = [];
+
+    items.forEach(el => {
+      const portRaw = (el.dataset.port || "").trim();
+      const portKey = portRaw || "未指定";
+      const portNum = parseInt(portRaw || "0", 10) || null;
+      const cat = (el.dataset.category || "").trim();
+      const sev = (el.dataset.severity || "").trim();
+      const svc = (el.dataset.service || "").trim();
+      const cve = (el.dataset.cve || "").trim();
+      const desc = (el.querySelector(".desc")?.textContent || "").trim();
+
+      if (cat === "CVE" && !portRaw) {
+        window.__globalCves.push({ sev, svc, cve, desc });
+        return;
+      }
+
+      if (!ports[portKey]) {
+        ports[portKey] = {
+          portKey,
+          portNum,
+          services: new Set(),
+          maxSev: null,
+          totalCount: 0,
+          categories: {},
+          cves: []
+        };
+      }
+      const p = ports[portKey];
+
+      if (cat === "CVE") {
+        p.cves.push({ sev, svc, cve, desc, category: cat });
+      } else {
+        if (svc) p.services.add(svc);
+        p.totalCount += 1;
+
+        const cur = sevOrder[(p.maxSev || "").toLowerCase()] || 0;
+        const nxt = sevOrder[(sev || "").toLowerCase()] || 0;
+        if (!p.maxSev || nxt > cur) p.maxSev = sev || "medium";
+
+        if (!p.categories[cat]) {
+          p.categories[cat] = { maxSev: null, count: 0, items: [] };
+        }
+        const cinfo = p.categories[cat];
+        cinfo.count += 1;
+        cinfo.items.push({ sev, svc, desc, category: cat });
+
+        const cCur = sevOrder[(cinfo.maxSev || "").toLowerCase()] || 0;
+        const cNxt = sevOrder[(sev || "").toLowerCase()] || 0;
+        if (!cinfo.maxSev || cNxt > cCur) cinfo.maxSev = sev || "medium";
+      }
+    });
+
+    let list = Object.values(ports).filter(p => {
+      const hasCategory = Object.keys(p.categories).length > 0;
+      if (!hasCategory && p.portKey === "未指定") return false;
+      return true;
+    });
+
+    list.sort((a, b) => {
+      const aUnassigned = (a.portNum === null);
+      const bUnassigned = (b.portNum === null);
+
+      if (aUnassigned && !bUnassigned) return 1;
+      if (!aUnassigned && bUnassigned) return -1;
+
+      const aScore = sevOrder[(a.maxSev || "").toLowerCase()] || 0;
+      const bScore = sevOrder[(b.maxSev || "").toLowerCase()] || 0;
+      if (bScore !== aScore) return bScore - aScore;
+
+      if (b.totalCount !== a.totalCount) return b.totalCount - a.totalCount;
+
+      const aHasNum = a.portNum !== null;
+      const bHasNum = b.portNum !== null;
+      if (aHasNum && bHasNum) return a.portNum - b.portNum;
+      if (aHasNum) return -1;
+      if (bHasNum) return 1;
+
+      return a.portKey.localeCompare(b.portKey, "zh-Hant");
+    });
+
+    window.__portsData = list;
+    return list;
+  }
+
+  function updatePortMetric(ports) {
+    const el = document.getElementById("metric-port-count");
+    if (!el) return;
+    const count = ports.filter(p => p.portNum !== null).length;
+    el.textContent = count;
+  }
+
+  // -------- 建立每個 Port 的報告大卡片（全部攤開，適合列印） --------
+  function renderPortCards(ports) {
+    const container = document.getElementById("port-report-cards");
+    if (!container) return;
+
+    if (!ports.length) {
+      container.textContent = "本次掃描未偵測到任何弱點。";
+      return;
+    }
+
+    container.innerHTML = "";
+
+    ports.forEach(p => {
+      const sevLabel = (p.maxSev || "medium").toLowerCase();
+      const portLabel = p.portNum !== null ? `Port ${p.portKey}` : "其他通訊／設定風險";
+      const svcArr = Array.from(p.services);
+      const svcText = svcArr.length ? svcArr.join(", ") : "無明確服務";
+      const categories = Object.keys(p.categories);
+      const cveCount = (p.cves || []).length;
+
+      const card = document.createElement("div");
+      card.className = "port-report-card";
+
+      const header = document.createElement("div");
+      header.className = "port-report-header";
+
+      const headerLeft = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "port-report-title";
+      title.textContent = `${portLabel}（${svcText}）`;
+      const subtitle = document.createElement("div");
+      subtitle.className = "port-report-subtitle";
+      subtitle.textContent =
+        `弱點 ${p.totalCount} 筆，類別 ${categories.length} 種，相關 CVE ${cveCount} 筆`;
+      headerLeft.appendChild(title);
+      headerLeft.appendChild(subtitle);
+
+      const headerRight = document.createElement("div");
+      headerRight.className = "port-report-badges";
+      const sevBadge = document.createElement("span");
+      sevBadge.className = "badge badge-" + sevLabel;
+      sevBadge.textContent = p.maxSev || "medium";
+      headerRight.appendChild(sevBadge);
+      if (sevLabel === "high" || sevLabel === "critical") {
+        const priBadge = document.createElement("span");
+        priBadge.className = "badge badge-priority";
+        priBadge.textContent = "建議優先處理";
+        headerRight.appendChild(priBadge);
+      }
+
+      header.appendChild(headerLeft);
+      header.appendChild(headerRight);
+      card.appendChild(header);
+
+      const body = document.createElement("div");
+      body.className = "port-report-body";
+
+      // Section 1：弱點類別與明細（合併）
+      const sec1 = document.createElement("div");
+      sec1.className = "port-report-section";
+      const sec1Title = document.createElement("div");
+      sec1Title.className = "port-report-section-title";
+      sec1Title.textContent = "1. 弱點類別與明細";
+      sec1.appendChild(sec1Title);
+
+      if (categories.length) {
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        thead.innerHTML =
+          "<tr><th>類別</th><th>最高嚴重度</th><th>弱點數量</th><th>說明（節錄）</th></tr>";
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        categories.forEach(catName => {
+          const cinfo = p.categories[catName];
+          const tr = document.createElement("tr");
+
+          const tdCat = document.createElement("td");
+          tdCat.textContent = catName || "(未分類)";
+          tr.appendChild(tdCat);
+
+          const tdSev = document.createElement("td");
+          const badge = document.createElement("span");
+          const cSev = (cinfo.maxSev || "medium").toLowerCase();
+          badge.className = "badge badge-" + cSev;
+          badge.textContent = cinfo.maxSev || "medium";
+          tdSev.appendChild(badge);
+          tr.appendChild(tdSev);
+
+          const tdCount = document.createElement("td");
+          tdCount.textContent = cinfo.count + " 筆";
+          tr.appendChild(tdCount);
+
+          const tdDesc = document.createElement("td");
+          const firstItem = cinfo.items[0];
+          const text = firstItem && firstItem.desc ? firstItem.desc : "";
+          const short = text.length > 80 ? text.slice(0, 80) + "..." : text;
+          tdDesc.textContent = short || "-";
+          tr.appendChild(tdDesc);
+
+          tbody.appendChild(tr);
+        });
+
+        table.appendChild(tbody);
+        sec1.appendChild(table);
+      } else {
+        const pNo = document.createElement("p");
+        pNo.className = "hint";
+        pNo.textContent = "此 Port 未偵測到具體弱點類別。";
+        sec1.appendChild(pNo);
+      }
+
+      body.appendChild(sec1);
+
+      // Section 2：CVE 參考
+      const sec2 = document.createElement("div");
+      sec2.className = "port-report-section";
+      const sec2Title = document.createElement("div");
+      sec2Title.className = "port-report-section-title";
+      sec2Title.textContent = "2. 相關 CVE 參考";
+      sec2.appendChild(sec2Title);
+
+      if (p.cves && p.cves.length) {
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        thead.innerHTML =
+          "<tr><th>嚴重度</th><th>弱點類別</th><th>CVE 編號</th><th>服務</th></tr>";
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        p.cves.forEach(item => {
+          const tr = document.createElement("tr");
+
+          const tdSev = document.createElement("td");
+          const sLabel = (item.sev || "medium").toLowerCase();
+          const badge = document.createElement("span");
+          badge.className = "badge badge-" + sLabel;
+          badge.textContent = item.sev || "medium";
+          tdSev.appendChild(badge);
+          tr.appendChild(tdSev);
+
+          const tdCat = document.createElement("td");
+          tdCat.textContent = item.category || "-";
+          tr.appendChild(tdCat);
+
+          const tdCve = document.createElement("td");
+          if (item.cve) {
+            const a = document.createElement("a");
+            a.href = "https://nvd.nist.gov/vuln/detail/" + item.cve;
+            a.target = "_blank";
+            a.textContent = item.cve;
+            tdCve.appendChild(a);
+          } else {
+            tdCve.textContent = "-";
+          }
+          tr.appendChild(tdCve);
+
+          const tdSvc = document.createElement("td");
+          tdSvc.textContent = item.svc || "-";
+          tr.appendChild(tdSvc);
+
+          tbody.appendChild(tr);
+        });
+
+        table.appendChild(tbody);
+        sec2.appendChild(table);
+      } else {
+        const pNo = document.createElement("p");
+        pNo.className = "hint";
+        pNo.textContent = "本 Port 目前尚未有來自 cve_library 的對應 CVE 建議。";
+        sec2.appendChild(pNo);
+      }
+
+      body.appendChild(sec2);
+
+      // Section 3：整體修補建議
+      const sec3 = document.createElement("div");
+      sec3.className = "port-report-section";
+      const sec3Title = document.createElement("div");
+      sec3Title.className = "port-report-section-title";
+      sec3Title.textContent = "3. 整體修補建議";
+      sec3.appendChild(sec3Title);
+
+      if (categories.length) {
+        categories.forEach(catName => {
+          const cinfo = p.categories[catName];
+          const cSev = (cinfo.maxSev || "medium").toLowerCase();
+
+          const box = document.createElement("div");
+          box.className = "remediation-box";
+
+          const titleRow = document.createElement("div");
+          titleRow.className = "remediation-title";
+
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = catName || "(未分類)";
+          titleRow.appendChild(nameSpan);
+
+          const sevSpan = document.createElement("span");
+          sevSpan.className = "badge badge-" + cSev;
+          sevSpan.textContent = cinfo.maxSev || "medium";
+          titleRow.appendChild(sevSpan);
+
+          box.appendChild(titleRow);
+
+          const textDiv = document.createElement("div");
+          textDiv.textContent = getRemediationText(catName);
+          box.appendChild(textDiv);
+
+          sec3.appendChild(box);
+        });
+      } else {
+        const pNo = document.createElement("p");
+        pNo.className = "hint";
+        pNo.textContent = "此 Port 未偵測到具體弱點類別，建議仍定期檢視服務設定與韌體版本。";
+        sec3.appendChild(pNo);
+      }
+
+      body.appendChild(sec3);
+
+      card.appendChild(body);
+      container.appendChild(card);
+    });
+  }
+
+  // -------- 匯出 CSV --------
+  function initExportCsv() {
+    const btn = document.getElementById("export-csv-btn");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      const items = Array.from(document.querySelectorAll("#vuln-data .vuln-item"));
+      if (!items.length) {
+        alert("目前沒有弱點資料可匯出。");
+        return;
+      }
+      const rows = [];
+      rows.push(["port", "service", "category", "severity", "cve_id", "description"].join(","));
+      items.forEach(el => {
+        const port = (el.dataset.port || "").replace(/"/g, '""');
+        const svc = (el.dataset.service || "").replace(/"/g, '""');
+        const cat = (el.dataset.category || "").replace(/"/g, '""');
+        const sev = (el.dataset.severity || "").replace(/"/g, '""');
+        const cve = (el.dataset.cve || "").replace(/"/g, '""');
+        const desc = (el.querySelector(".desc")?.textContent || "").replace(/"/g, '""');
+        rows.push([
+          `"${port}"`, `"${svc}"`, `"${cat}"`,
+          `"${sev}"`, `"${cve}"`, `"${desc}"`
+        ].join(","));
+      });
+      const csvContent = "\uFEFF" + rows.join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `scan_{{ scan.id }}_vulns.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".dt-tw").forEach(span => {
+      const dt = parseUtcToTaipei(span.dataset.datetime);
+      span.textContent = formatToTaipeiString(dt);
+    });
+
+    initSeverityChart();
+    initExportCsv();
+
+    const ports = buildPortsData();
+    updatePortMetric(ports);
+    renderPortCards(ports);
+  });
+</script>
+</body>
+</html>

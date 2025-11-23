@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>IoT 資安風險平台 - 總覽</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+      min-width: 1280px;
+    }
+    header {
+      background: linear-gradient(90deg, #0D47A1, #1976D2);
+      color: #fff;
+      padding: 16px 0;
+    }
+    header .page-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    header .subtitle {
+      font-size: 13px;
+      opacity: 0.85;
+    }
+
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    nav.nav .page-wrap {
+      display: flex;
+      align-items: center;
+      height: 48px;
+    }
+    nav.nav a {
+      margin-right: 24px;
+      text-decoration: none;
+      color: #1976D2;
+      font-weight: bold;
+      font-size: 14px;
+      padding-bottom: 3px;
+      border-bottom: 2px solid transparent;
+    }
+    nav.nav a:hover {
+      border-bottom-color: #90caf9;
+    }
+    nav.nav a[href="/ui/summary"] {
+      border-bottom-color: #1976D2;
+    }
+
+    .page-wrap {
+      width: 1280px;
+      margin: 0 auto;
+    }
+
+    .container {
+      padding: 20px 0 32px;
+    }
+
+    /* KPI 卡片 -------------------------------------- */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      padding: 14px 14px 12px;
+      position: relative;
+      overflow: hidden;
+      cursor: default;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+    }
+    .kpi-label {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .kpi-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #fff;
+    }
+    .kpi-icon-blue { background-color: #1e88e5; }
+    .kpi-icon-red { background-color: #e53935; }
+    .kpi-icon-orange { background-color: #fb8c00; }
+    .kpi-icon-green { background-color: #43a047; }
+    .kpi-icon-gray { background-color: #757575; }
+    .kpi-icon-purple { background-color: #6a1b9a; }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: bold;
+      color: #263238;
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: #999;
+    }
+
+    .kpi-last-scan {
+      text-align: right;
+    }
+    .kpi-last-scan .kpi-value {
+      font-size: 16px;
+      font-weight: normal;
+      color: #263238;
+    }
+
+    /* 主要內容區塊 ---------------------------------- */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      padding: 16px 18px 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: bold;
+      color: #0D47A1;
+      margin: 0;
+    }
+    .card-subtitle {
+      font-size: 12px;
+      color: #78909c;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #90a4ae;
+      margin-top: 4px;
+    }
+
+    /* 圖表 ------------------------------------------ */
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 260px;
+    }
+    #trendChart,
+    #riskPieChart {
+      width: 100%;
+      height: 100%;
+    }
+    .chart-empty {
+      font-size: 13px;
+      color: #9e9e9e;
+      text-align: center;
+      padding-top: 80px;
+    }
+
+    /* 高風險設備表格 -------------------------------- */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+    }
+    th {
+      background: #f3f7fc;
+      font-weight: bold;
+      font-size: 13px;
+      color: #455a64;
+    }
+    tbody tr:hover {
+      background-color: #e3f2fd;
+    }
+
+    .risk-badge {
+      display: inline-block;
+      min-width: 40px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .risk-high {
+      background-color: #ffebee;
+      color: #c62828;
+    }
+    .risk-medium {
+      background-color: #fff3e0;
+      color: #ef6c00;
+    }
+    .risk-low {
+      background-color: #e8f5e9;
+      color: #2e7d32;
+    }
+    .risk-none {
+      background-color: #eceff1;
+      color: #607d8b;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+    .dot-critical { background-color: #e53935; }
+    .dot-warning { background-color: #fb8c00; }
+    .dot-online { background-color: #43a047; }
+    .dot-unknown { background-color: #b0bec5; }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .link-button {
+      border: none;
+      background: #1976D2;
+      color: #fff;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .link-button.secondary {
+      background: #eceff1;
+      color: #455a64;
+    }
+    .link-button:hover {
+      filter: brightness(0.97);
+    }
+
+    .footer-note {
+      font-size: 11px;
+      color: #9e9e9e;
+      text-align: right;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="page-wrap">
+      <div>
+        <h1>IoT 資安風險平台</h1>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav">
+    <div class="page-wrap">
+      <a href="/ui/summary">總覽</a>
+      <a href="/ui/devices">設備管理</a>
+      <a href="/ui/device-risk">設備風險總覽</a>
+      <a href="/ui/scan">弱點掃描</a>
+      <a href="/ui/scans">掃描歷史</a>
+      <a href="/ui/risk">風險分析</a>
+    </div>
+  </nav>
+
+  <div class="page-wrap container">
+    <!-- KPI 區塊 -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-blue">D</span> 設備總數
+        </div>
+        <div class="kpi-value" id="total-devices">-</div>
+        <div class="kpi-sub">已納入資產管理的設備數量</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-red">H</span> 高風險設備
+        </div>
+        <div class="kpi-value" id="critical-devices">-</div>
+        <div class="kpi-sub">風險等級為 High 的設備數</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-orange">M</span> 中風險設備
+        </div>
+        <div class="kpi-value" id="warning-devices">-</div>
+        <div class="kpi-sub">風險等級為 Medium 的設備數</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-green">L</span> 低風險設備
+        </div>
+        <div class="kpi-value" id="low-devices">-</div>
+        <div class="kpi-sub">風險等級為 Low 的設備數</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-gray">N</span> 未掃描設備
+        </div>
+        <div class="kpi-value" id="never-scanned">-</div>
+        <div class="kpi-sub">尚未執行過任何弱點掃描的設備</div>
+      </div>
+
+      <div class="kpi-card kpi-last-scan">
+        <div class="kpi-label">
+          <span class="kpi-icon kpi-icon-purple">T</span> 最近掃描時間
+        </div>
+        <div class="kpi-value" id="last-scan-time">-</div>
+        <div class="kpi-sub">以最新完成的掃描時間為準</div>
+      </div>
+    </div>
+
+    <!-- 圖表區：左邊趨勢，右邊分布 -->
+    <div class="main-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">最近弱點掃描風險趨勢</h2>
+            <div class="card-subtitle">顯示最近多次掃描的整體風險分數變化</div>
+          </div>
+          <div class="card-actions">
+            <button class="link-button secondary" onclick="location.href='/ui/scans'">查看掃描歷史</button>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="trendChart"></canvas>
+          <div id="trendEmpty" class="chart-empty" style="display:none;">
+            目前尚無完成的掃描紀錄，請先對設備執行一次弱點掃描。
+          </div>
+        </div>
+        <div class="hint">
+          折線圖每一點代表一次掃描；滑鼠移上可查看設備與風險分數。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">設備風險分布</h2>
+            <div class="card-subtitle">以設備最後一次掃描結果，統計風險等級分布情況</div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="riskPieChart"></canvas>
+          <div id="riskPieEmpty" class="chart-empty" style="display:none;">
+            目前沒有設備資料，請先在「設備管理」新增設備並執行掃描。
+          </div>
+        </div>
+        <div class="hint">
+          可快速判斷目前環境中，高／中／低風險與未掃描設備的比例。
+        </div>
+      </div>
+    </div>
+
+    <!-- 高風險設備列表 -->
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">高風險設備（Top 5）</h2>
+          <div class="card-subtitle">依最後風險分數排序，僅顯示前五名設備</div>
+        </div>
+        <div class="card-actions">
+          <button class="link-button" onclick="location.href='/ui/devices'">前往設備管理</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 40px;">#</th>
+            <th>名稱</th>
+            <th>IP 位址</th>
+            <th style="width: 90px;">風險分數</th>
+            <th style="width: 100px;">風險等級</th>
+          </tr>
+        </thead>
+        <tbody id="top-devices-body">
+          <tr><td colspan="5" style="text-align:center; color:#9e9e9e;">載入中…</td></tr>
+        </tbody>
+      </table>
+      <div class="footer-note">
+        風險分數以 0–100 表示，綜合考量 CVE 嚴重度、弱點數量與設備重要度。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let riskPieChart = null;
+    let trendChart = null;
+
+    function riskClass(level) {
+      if (!level) return 'risk-none';
+      switch (level.toLowerCase()) {
+        case 'high': return 'risk-high';
+        case 'medium': return 'risk-medium';
+        case 'low': return 'risk-low';
+        default: return 'risk-none';
+      }
+    }
+
+    function parseUtcToDate(value) {
+      if (!value) return null;
+      // API 可能回傳 "2025-11-16T12:34:56" 或含 Z，都當作 UTC 處理
+      const s = value.endsWith('Z') ? value : value + 'Z';
+      const d = new Date(s);
+      if (isNaN(d.getTime())) return null;
+      return d;
+    }
+
+    function updateNowTime() {
+      const el = document.getElementById('now-time');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' });
+    }
+
+    /* 載入 summary 數據 + 風險分布圖 --------------------- */
+    async function loadSummary() {
+      try {
+        const res = await fetch('/dashboard/summary');
+        const data = await res.json();
+
+        // KPI 數字
+        document.getElementById('total-devices').textContent = data.total_devices ?? 0;
+        document.getElementById('critical-devices').textContent = data.critical_devices ?? 0;
+        document.getElementById('warning-devices').textContent = data.warning_devices ?? 0;
+        document.getElementById('low-devices').textContent = data.low_devices ?? 0;
+        document.getElementById('never-scanned').textContent = data.never_scanned ?? 0;
+
+        const lastScanDate = parseUtcToDate(data.last_scan_time);
+        document.getElementById('last-scan-time').textContent =
+          lastScanDate
+            ? lastScanDate.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' })
+            : '-';
+
+        // Top 5 高風險設備表格
+        const tbody = document.getElementById('top-devices-body');
+        tbody.innerHTML = '';
+        const top = Array.isArray(data.top_devices) ? data.top_devices : [];
+
+        if (!top.length) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td colspan="5" style="text-align:center; color:#9e9e9e;">目前尚無風險分數資料，請先執行一次掃描。</td>';
+          tbody.appendChild(tr);
+        } else {
+          top.forEach((dev, idx) => {
+            const tr = document.createElement('tr');
+            const levelClass = riskClass(dev.last_risk_level || '');
+            const levelLabel = (dev.last_risk_level || 'none').toLowerCase();
+            let levelText = 'none';
+            if (levelLabel === 'high') levelText = 'high';
+            else if (levelLabel === 'medium') levelText = 'medium';
+            else if (levelLabel === 'low') levelText = 'low';
+            tr.innerHTML = `
+              <td>${idx + 1}</td>
+              <td>${dev.name || '-'}</td>
+              <td>${dev.ip_address || '-'}</td>
+              <td>${(dev.last_risk_score !== null && dev.last_risk_score !== undefined) ? dev.last_risk_score.toFixed(1) : '-'}</td>
+              <td><span class="risk-badge ${levelClass}">${levelText}</span></td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+
+        // 風險分布圓餅圖
+        renderRiskPieChart(data);
+      } catch (err) {
+        console.error('loadSummary error', err);
+      }
+    }
+
+    function renderRiskPieChart(data) {
+      const ctx = document.getElementById('riskPieChart');
+      const emptyEl = document.getElementById('riskPieEmpty');
+      if (!ctx) return;
+
+      const total = (data.total_devices ?? 0);
+      const values = [
+        data.critical_devices ?? 0,
+        data.warning_devices ?? 0,
+        data.low_devices ?? 0,
+        data.never_scanned ?? 0,
+      ];
+      const allZero = values.every(v => v === 0);
+
+      if (allZero) {
+        if (riskPieChart) {
+          riskPieChart.destroy();
+          riskPieChart = null;
+        }
+        emptyEl.style.display = 'block';
+        ctx.style.display = 'none';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      ctx.style.display = 'block';
+
+      const labels = ['高風險', '中風險', '低風險', '未掃描'];
+      const bgColors = ['#e53935', '#fb8c00', '#43a047', '#b0bec5'];
+
+      if (riskPieChart) riskPieChart.destroy();
+      riskPieChart = new Chart(ctx.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: bgColors,
+            borderWidth: 1,
+          }],
+        },
+        options: {
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { boxWidth: 14, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const count = ctx.parsed;
+                  if (total === 0) return `${ctx.label}: ${count} 台`;
+                  const pct = ((count / total) * 100).toFixed(1);
+                  return `${ctx.label}: ${count} 台 (${pct}%)`;
+                },
+              },
+            },
+          },
+          cutout: '55%',
+        },
+      });
+    }
+
+    /* 最近掃描趨勢圖 ---------------------------------- */
+    async function loadTrendChart() {
+      try {
+        const res = await fetch('/dashboard/trends?limit=20');
+        const data = await res.json();
+        const points = Array.isArray(data.points) ? data.points : [];
+
+        const ctx = document.getElementById('trendChart');
+        const emptyEl = document.getElementById('trendEmpty');
+        if (!ctx) return;
+
+        if (!points.length) {
+          if (trendChart) {
+            trendChart.destroy();
+            trendChart = null;
+          }
+          emptyEl.style.display = 'block';
+          ctx.style.display = 'none';
+          return;
+        }
+
+        emptyEl.style.display = 'none';
+        ctx.style.display = 'block';
+
+        const labels = [];
+        const scores = [];
+        const deviceNames = [];
+
+        points.forEach(p => {
+          const d = parseUtcToDate(p.finished_at || p.started_at);
+          const label = d
+            ? d.toLocaleString('zh-Hant-TW', {
+                timeZone: 'Asia/Taipei',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '未知時間';
+          labels.push(label);
+          scores.push(p.risk_score ?? 0);
+          deviceNames.push(p.device_name || `Device ${p.device_id}`);
+        });
+
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(ctx.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: '風險分數',
+              data: scores,
+              borderColor: '#1e88e5',
+              backgroundColor: 'rgba(30, 136, 229, 0.12)',
+              borderWidth: 2,
+              pointRadius: 3,
+              tension: 0.25,
+              fill: true,
+            }],
+          },
+          options: {
+            scales: {
+              y: {
+                title: { display: true, text: '風險分數 (0–100)' },
+                min: 0,
+                max: 100,
+                ticks: { stepSize: 20 },
+              },
+              x: {
+                ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 6 },
+              },
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title: (items) => items[0].label,
+                  label: (ctx) => {
+                    const idx = ctx.dataIndex;
+                    const name = deviceNames[idx] || '';
+                    const score = ctx.parsed.y;
+                    return `${name}：${score.toFixed(1)} 分`;
+                  },
+                },
+              },
+            },
+          },
+        });
+      } catch (err) {
+        console.error('loadTrendChart error', err);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateNowTime();
+      setInterval(updateNowTime, 100); // 每分鐘更新一次顯示時間
+      loadSummary();
+      loadTrendChart();
+    });
+  </script>
+</body>
+</html>
