@@ -1,0 +1,45 @@
+安裝uvicorn
+python -m venv .venv
+pip install fastapi "uvicorn[standard]"
+pip install -r requirements.txt
+
+啟動uvicorn
+.\.venv\Scripts\Activate
+python -m uvicorn api.app:app --reload
+http://127.0.0.1:8000/ui/summary
+
+API KEY
+$env:NVD_API_KEY
+$env:OPENAI_API_KEY
+
+[System.Environment]::SetEnvironmentVariable(
+  "OPENAI_API_KEY",
+  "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",
+  "User"
+)
+
+[System.Environment]::SetEnvironmentVariable(
+  "NVD_API_KEY",
+  "a511dbfc-d537-4dd3-b08c-4e1ef7b35ea6",
+  "User"
+)
+
+虛擬機
+新增 sudo nc -lk -p 23 >/dev/null 2>&1 &
+查詢 sudo ss -tulnp | egrep ':80|:443|:23|:554|:1883'
+功能 sudo systemctl stop/start/status/restart mosquito/inetd/rtsp-dummy/apache2
+
+本地 查狀態
+nmap -n -sT -Pn --disable-arp-ping -p 80,443,23,554,1883 192.168.50.24
+
+{
+  "name": "Ubuntu IoT Lab 1",
+  "ip_address": "192.168.14.165",
+  "device_type": "IoT-Gateway",
+  "os": "Ubuntu Server",
+  "location": "Lab-VM",
+  "criticality": "high"
+}
+
+python -m tools.import_iot_cves --start-year 2020 --end-year 2022 --dimension all
+python -m tools.import_iot_cves --start-year 2023 --end-year 2025 --dimension all

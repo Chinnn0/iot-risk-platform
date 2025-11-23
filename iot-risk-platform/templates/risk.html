@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>IoT 資安風險平台 - 風險分析與評估</title>
+  <style>
+    /* ===== 全站共用風格（對齊你其他頁面） ===== */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC",
+        "PingFang TC", "Microsoft JhengHei", sans-serif;
+      margin: 0;
+      background-color: #f6f9fc;
+      color: #333;
+      min-width: 1280px;
+    }
+    header {
+      background: linear-gradient(90deg, #0d47a1, #1976d2);
+      color: #fff;
+      padding: 16px 0;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+    .page-wrap {
+      width: 1280px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.06em;
+    }
+    header .subtitle {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 4px;
+    }
+
+    nav.nav {
+      background: #fff;
+      border-bottom: 1px solid #e0e0e0;
+    }
+    nav.nav .page-wrap {
+      display: flex;
+      align-items: center;
+      height: 48px;
+    }
+    nav.nav a {
+      margin-right: 24px;
+      text-decoration: none;
+      color: #1976d2;
+      font-weight: bold;
+      font-size: 14px;
+      padding-bottom: 3px;
+      border-bottom: 2px solid transparent;
+    }
+    nav.nav a:hover {
+      border-bottom-color: #90caf9;
+    }
+    nav.nav a[href="/ui/risk"] {
+      border-bottom-color: #1976d2;
+    }
+
+    .container {
+      padding: 20px 0 32px;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: bold;
+      color: #0d47a1;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .page-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+    .page-desc {
+      font-size: 13px;
+      color: #607d8b;
+      margin-bottom: 16px;
+    }
+
+    .steps {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .step-index {
+      width: 20px;
+      height: 20px;
+      border-radius: 99px;
+      background: #e5edff;
+      color: #1d4ed8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .step-label {
+      white-space: nowrap;
+    }
+
+    .layout-two-column {
+      display: grid;
+      grid-template-columns:420px minmax(0, 1fr);
+      gap: 18px;
+      align-items: flex-start;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+      padding: 14px 16px 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: bold;
+      color: #263238;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card-subtitle {
+      font-size: 12px;
+      color: #78909c;
+      margin-top: 2px;
+    }
+
+    .badge-soft {
+      background: #e3f2fd;
+      color: #1565c0;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap; /* 避免 Step 3 斷行 */
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #90a4ae;
+      margin-top: 4px;
+    }
+
+    .table-wrapper {
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      background: #fff;
+    }
+
+    .table-wrapper.scrollable {
+      max-height: 260px;
+      overflow-y: auto;   /* 保留縱向卷軸 */
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead {
+      background: #f5f7fa;
+    }
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eceff1;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      font-weight: 500;
+      color: #78909c;
+      font-size: 12px;
+      cursor: pointer; /* 用於排序 */
+      user-select: none;
+    }
+    th.sortable {
+      position: relative;
+      padding-right: 18px;
+    }
+    th .sort-indicator {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: #b0bec5;
+    }
+    th.active-sort .sort-indicator {
+      color: #1565c0;
+    }
+    tr:hover td {
+      background: #f5f7fa;
+    }
+    tr.active-row td {
+      background: #e3f2fd;
+    }
+
+    .empty-hint {
+      font-size: 13px;
+      color: #6b7280;
+      padding: 18px 10px 6px;
+    }
+    .empty-hint strong {
+      color: #374151;
+    }
+    .error-hint {
+      color: #b91c1c;
+    }
+
+    .text-right {
+      text-align: right;
+    }
+    .text-center {
+      text-align: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .pill-none {
+      background: #e5e7eb;
+      color: #4b5563;
+    }
+    .pill-low {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .pill-medium {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .pill-high {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      border: 1px solid #d1d5db;
+      color: #4b5563;
+    }
+
+    .search-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 4px 0 8px;
+      gap: 8px;
+    }
+    .search-input {
+      padding: 6px 10px;
+      border-radius: 16px;
+      border: 1px solid #cfd8dc;
+      font-size: 12px;
+      min-width: 220px;
+    }
+    .search-hint {
+      font-size: 11px;
+      color: #90a4ae;
+      white-space: nowrap;
+    }
+
+    /* 設備資訊卡片（Step1 上方 metadata） */
+    .device-meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .device-meta-item {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      min-width: 0;
+    }
+    .device-meta-label {
+      font-size: 11px;
+      color: #90a4ae;
+      margin-bottom: 2px;
+    }
+    .device-meta-value {
+      font-weight: 600;
+      color: #0d47a1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scan-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 8px;
+      font-size: 12px;
+      color: #6b7280;
+      flex-wrap: wrap;
+    }
+    .scan-actions-buttons {
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .btn-outline {
+      border-radius: 999px;
+      padding: 4px 10px;
+      border: 1px solid #cfd8dc;
+      background: #fff;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .btn-outline:hover {
+      background: #eceff1;
+    }
+
+    .checkbox-cell {
+      width: 28px;
+    }
+
+    /* ===== 弱點概況區 ===== */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      gap: 14px;
+    }
+    .summary-main-box {
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      padding: 14px 16px;
+      background: #fff;
+    }
+    .summary-main-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .summary-main-sub {
+      font-size: 12px;
+      color: #6b7280;
+      line-height: 1.6;
+    }
+    .summary-main-metrics {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .metric-block {
+      flex: 1;
+      min-width: 0;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 2px;
+    }
+    .metric-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .metric-tag {
+      font-size: 11px;
+      margin-top: 2px;
+    }
+
+    .summary-severity-list {
+      font-size: 12px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      padding: 8px 10px; /* 縮小 padding，避免太空 */
+      background: #fff;
+    }
+    .severity-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 2px;
+    }
+    .severity-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .severity-count {
+      font-weight: 600;
+    }
+
+    .category-section {
+      margin-top: 12px;
+    }
+    .category-title {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+    .category-item {
+      display: grid;
+      grid-template-columns: 160px 1fr 32px; /* 讓長條起點一致 */
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+    .category-label {
+      color: #374151;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .category-bar-wrap {
+      background: #f3f4f6;
+      border-radius: 999px;
+      overflow: hidden;
+      height: 6px;
+    }
+    .category-bar {
+      height: 100%;
+      background: #93c5fd;
+    }
+    .category-count {
+      text-align: right;
+      color: #6b7280;
+      font-size: 11px;
+    }
+    .category-percent {
+      margin-left: 2px;
+      font-size: 10px;
+      color: #9ca3af;
+    }
+
+    /* ===== 風險評估 & 報告 ===== */
+    .risk-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+      gap: 16px;
+      align-items: flex-start;
+    }
+
+    .factor-group {
+      margin-bottom: 10px;
+      padding: 8px 10px 10px;
+      border-radius: 8px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+    }
+    .factor-label {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .factor-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 13px;
+      color: #4b5563;
+    }
+    .factor-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    textarea.textarea {
+      width: 100%;
+      min-height: 80px;
+      resize: vertical;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea.textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.2);
+    }
+
+    .residual-strategy-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      font-size: 13px;
+    }
+    .residual-strategy-group label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .badge-neutral {
+      background: #f5f7fa;
+      color: #546e7a;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge-critical {
+      background: #ffebee;
+      color: #c62828;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge-high {
+      background: #fff3e0;
+      color: #ef6c00;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .badge-success {
+      background: #e8f5e9;
+      color: #2e7d32;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .system-suggestion {
+      border-radius: 10px;
+      border: 1px dashed #cbd5f5;
+      padding: 12px 14px;
+      background: #fef2f2;
+      font-size: 12px;
+      position: sticky;       /* 讓建議卡片固定在可視範圍內 */
+      top: 80px;
+    }
+    .system-suggestion.risk-low {
+      background: #ecfdf3;
+      border-color: #bbf7d0;
+    }
+    .system-suggestion.risk-medium {
+      background: #fffbeb;
+      border-color: #fed7aa;
+    }
+    .system-suggestion.risk-high {
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+    .system-suggestion-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .system-suggestion-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .risk-index-number {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .system-suggestion-note {
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    .report-footer {
+      margin-top: 14px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn-primary {
+      border: none;
+      background: #1976d2;
+      color: #fff;
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary:hover {
+      background: #1565c0;
+    }
+
+    .small-note {
+      font-size: 11px;
+      color: #90a4ae;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="page-wrap">
+    <div>
+      <h1>IoT 資安風險平台</h1>
+      <div class="subtitle">家用／小型企業環境的 IoT 風險與弱點管理儀表板</div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav">
+  <div class="page-wrap">
+    <a href="/ui/summary">總覽</a>
+    <a href="/ui/devices">設備管理</a>
+    <a href="/ui/device-risk">設備風險總覽</a>
+    <a href="/ui/scan">弱點掃描</a>
+    <a href="/ui/scans">掃描歷史</a>
+    <a href="/ui/risk">風險分析</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-wrap">
+    <div class="page-title">
+      風險分析與評估
+    </div>
+    <div class="page-desc">
+      先選擇一台要評估的設備，再挑選要納入本次風險分析的掃描紀錄，由系統協助彙總弱點概況並完成管理階層可閱讀的風險評估報告。
+    </div>
+
+    <div class="steps">
+      <div class="step-item">
+        <span class="step-index">1</span>
+        <span class="step-label">選擇要評估的設備</span>
+      </div>
+      <div class="step-item">
+        <span class="step-index">2</span>
+        <span class="step-label">勾選要納入的掃描紀錄</span>
+      </div>
+      <div class="step-item">
+        <span class="step-index">3</span>
+        <span class="step-label">評估 T / E / B / C 並產出報告</span>
+      </div>
+    </div>
+
+    <div class="layout-two-column">
+      <!-- 左側：設備清單 -->
+      <div>
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">設備清單（資產視角）</div>
+              <div class="card-subtitle">選擇一台設備後，右側會顯示該設備的掃描結果與風險評估。</div>
+            </div>
+          </div>
+
+          <div class="search-row">
+            <input
+              id="device-search-input"
+              class="search-input"
+              type="text"
+              placeholder="搜尋名稱 / IP / 類型 / 分類…"
+            />
+          </div>
+
+          <div class="table-wrapper">
+            <table>
+              <thead>
+              <tr>
+                <th class="sortable" data-sort-key="id">
+                  ID
+                  <span class="sort-indicator">↕</span>
+                </th>
+                <th class="sortable" data-sort-key="name">
+                  設備名稱
+                  <span class="sort-indicator">↕</span>
+                </th>
+                <th class="sortable" data-sort-key="ip_address">
+                  IP 位址
+                  <span class="sort-indicator">↕</span>
+                </th>
+                <th class="sortable" data-sort-key="device_type">
+                  設備類型
+                  <span class="sort-indicator">↕</span>
+                </th>
+                <th class="sortable" data-sort-key="criticality">
+                  重要程度
+                  <span class="sort-indicator">↕</span>
+                </th>
+              </tr>
+              </thead>
+              <tbody id="device-table-body">
+              <tr>
+                <td colspan="5" class="empty-hint">讀取設備資料中…</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="hint">
+            提示：設備清單來源與「設備管理」頁相同，可先在那邊補齊設備資訊與重要程度設定，再回到此處做風險分析。
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側：Step1/2/3 -->
+      <div>
+        <!-- Step 1：選擇掃描紀錄 -->
+        <div class="card" id="device-material-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">選擇要納入評估的掃描紀錄</div>
+              <div class="card-subtitle">
+                針對目前選取的設備，勾選要納入本次風險分析的掃描紀錄（預設會勾選最近幾次）。
+              </div>
+            </div>
+            <span class="badge-soft">Step 1</span>
+          </div>
+
+          <div id="device-material-empty" class="empty-hint">
+            <strong>尚未選取設備。</strong> 請先在左側選擇一台設備，系統會自動載入該設備的掃描紀錄。
+          </div>
+
+          <div id="device-material-content" style="display:none;">
+            <div class="device-meta">
+              <div class="device-meta-item">
+                <div class="device-meta-label">設備名稱</div>
+                <div class="device-meta-value" id="meta-device-name">-</div>
+              </div>
+              <div class="device-meta-item">
+                <div class="device-meta-label">IP 位址</div>
+                <div class="device-meta-value" id="meta-device-ip">-</div>
+              </div>
+              <div class="device-meta-item">
+                <div class="device-meta-label">設備類型</div>
+                <div class="device-meta-value" id="meta-device-type">-</div>
+              </div>
+              <div class="device-meta-item">
+                <div class="device-meta-label">重要程度</div>
+                <div class="device-meta-value" id="meta-device-criticality">-</div>
+              </div>
+              <div class="device-meta-item">
+                <div class="device-meta-label">最近風險分數</div>
+                <div class="device-meta-value" id="meta-device-risk-score">-</div>
+              </div>
+              <div class="device-meta-item">
+                <div class="device-meta-label">最近掃描時間</div>
+                <div class="device-meta-value" id="meta-device-last-scan">-</div>
+              </div>
+            </div>
+
+            <div class="scan-actions">
+              <div>本設備的掃描歷史（可多選）：</div>
+              <div class="scan-actions-buttons">
+                <button type="button" class="btn-outline" id="btn-select-last-one">最近 1 次</button>
+                <button type="button" class="btn-outline" id="btn-select-last-three">最近 3 次</button>
+                <button type="button" class="btn-outline" id="btn-select-clear">清除</button>
+              </div>
+            </div>
+
+            <div class="table-wrapper scrollable">
+              <table>
+                <thead>
+                <tr>
+                  <th class="checkbox-cell"></th>
+                  <th>Scan ID</th>
+                  <th>掃描時間</th>
+                  <th class="text-right">分數</th>
+                  <th class="text-center">風險等級</th>
+                  <th class="text-center">狀態</th>
+                </tr>
+                </thead>
+                <tbody id="device-scan-table-body">
+                <tr>
+                  <td colspan="6" class="empty-hint">請稍候，載入掃描紀錄中…</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="hint">
+              提示：若未勾選任何掃描，系統不會計算風險摘要與產出報告。建議至少勾選最近 1～3 次掃描結果。
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2：弱點概況 -->
+        <div class="card" id="risk-summary-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">弱點整體概況與修補重點</div>
+              <div class="card-subtitle">
+                根據目前勾選的掃描紀錄，統計弱點總數、嚴重度分佈與主要弱點類別，協助掌握本設備的風險輪廓。
+              </div>
+            </div>
+            <span class="badge-soft">Step 2</span>
+          </div>
+
+          <div id="risk-summary-content">
+            <div class="empty-hint">
+              <strong>尚未建立評估。</strong> 請先選擇設備並勾選至少一筆掃描紀錄，系統才會顯示弱點統計與建議。
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3：T/E/B/C + 報告 -->
+        <div class="card" id="risk-report-card">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">風險評估與報告產出</div>
+              <div class="card-subtitle">
+                依照 T（技術）／E（曝露）／B（業務）／C（控制）評分，搭配現有控制措施與預計改善措施，產出管理階層可閱讀的風險評估報告（HTML）。
+              </div>
+            </div>
+            <span class="badge-soft">Step 3</span>
+          </div>
+
+          <form id="risk-report-form" method="POST" action="/risk-analysis/report" target="_blank">
+            <input type="hidden" id="report_scan_ids" name="scan_ids" value="" />
+
+            <div class="risk-layout">
+              <!-- 左：所有可輸入內容 -->
+              <div>
+                <div class="factor-group">
+                  <div class="factor-label">
+                    技術嚴重度 T
+                    <span class="badge-critical">依弱點嚴重度綜合判斷</span>
+                  </div>
+                  <div class="factor-options" data-factor="t">
+                    <label><input type="radio" name="factor_t" value="3"> 高（high）</label>
+                    <label><input type="radio" name="factor_t" value="2"> 中（medium）</label>
+                    <label><input type="radio" name="factor_t" value="1"checked> 低（low）</label>
+                  </div>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">
+                    曝露程度 E
+                    <span class="badge-neutral">依設備存放位置與開放服務判斷</span>
+                  </div>
+                  <div class="factor-options" data-factor="e">
+                    <label><input type="radio" name="factor_e" value="3"> 高：可自外網直接存取</label>
+                    <label><input type="radio" name="factor_e" value="2"> 中：內網存取／VPN 後可存取</label>
+                    <label><input type="radio" name="factor_e" value="1" checked> 低：僅封閉網段或管理網路</label>
+                  </div>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">
+                    業務影響 B
+                    <span class="badge-neutral">依服務對營運與個資的影響</span>
+                  </div>
+                  <div class="factor-options" data-factor="b">
+                    <label><input type="radio" name="factor_b" value="3" > 高：影響營運中斷或重大金錢損失</label>
+                    <label><input type="radio" name="factor_b" value="2"> 中：影響部份業務或服務品質</label>
+                    <label><input type="radio" name="factor_b" value="1"checked> 低：僅影響內部作業或非關鍵服務</label>
+                  </div>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">
+                    控制成熟度 C
+                    <span class="badge-neutral">依現有防護措施完整度</span>
+                  </div>
+                  <div class="factor-options" data-factor="c">
+                    <label><input type="radio" name="factor_c" value="1"checked> 高：有多層防禦、權限控管與監控</label>
+                    <label><input type="radio" name="factor_c" value="2" > 中：有基本控管，但仍可加強</label>
+                    <label><input type="radio" name="factor_c" value="3"> 低：幾乎沒有明確隔離或保護管控</label>
+                  </div>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">現有控制措施（目前已實施的防護）</div>
+                  <textarea
+                    class="textarea"
+                    name="existing_controls"
+                    id="existing_controls"
+                    placeholder="例如：啟用路由器防火牆、關閉不必要的對外服務、採用 VLAN 隔離關鍵設備、定期變更管理密碼並限定登入 IP 範圍…"
+                  ></textarea>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">預計改善措施（後續處置計畫）</div>
+                  <textarea
+                    class="textarea"
+                    name="planned_measures"
+                    id="planned_measures"
+                    placeholder="例如：關閉 Telnet / FTP、將 HTTP 管理介面改為 HTTPS、排程韌體更新、導入弱密碼稽核、強化帳號分級與存取控管…"
+                  ></textarea>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">殘餘風險處理策略</div>
+                  <div class="residual-strategy-group">
+                    <label><input type="radio" name="residual_risk_strategy" value="reduce" checked> 降低風險（Reduce）</label>
+                    <label><input type="radio" name="residual_risk_strategy" value="accept"> 接受風險（Accept）</label>
+                    <label><input type="radio" name="residual_risk_strategy" value="avoid"> 避免風險（Avoid）</label>
+                    <label><input type="radio" name="residual_risk_strategy" value="transfer"> 風險轉移（Transfer）</label>
+                  </div>
+                </div>
+
+                <div class="factor-group">
+                  <div class="factor-label">殘餘風險說明／管理階層決策紀錄（選填）</div>
+                  <textarea
+                    class="textarea"
+                    name="residual_risk_note"
+                    id="residual_risk_note"
+                    placeholder="例如：某型號老舊設備替換成本高，決議於半年內汰換，過渡期間採取額外監控與網路隔離，以控制殘餘風險…"
+                  ></textarea>
+                </div>
+              </div>
+
+              <!-- 右：系統建議（sticky 卡片，滾輪時一直看得到） -->
+              <div>
+                <div class="system-suggestion risk-high" id="system-suggestion">
+                  <div class="system-suggestion-title">系統建議的風險等級與修補優先順序</div>
+                  <div class="system-suggestion-main">
+                    <div>
+                      <div class="metric-label">風險指標（T+E+B+C）</div>
+                      <div class="risk-index-number" id="risk-index-value">12</div>
+                    </div>
+                    <div>
+                      <div class="metric-label">風險等級</div>
+                      <div class="badge-critical" id="risk-level-badge">高風險</div>
+                      <div class="metric-tag" id="risk-priority-text">屬於需優先處理的高風險項目，建議儘速完成修補與風險控管。</div>
+                    </div>
+                  </div>
+                  <div class="system-suggestion-note">
+                    規則範例：<br>
+                    1–6＝低風險（可延後）<br>
+                    7–9＝中風險（應修）<br>
+                    10–12＝高風險（必修）<br>
+                    可依組織實務需求再調整。
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="report-footer">
+              <div class="small-note">
+                報告將以 HTML 新視窗開啟，可直接列印或匯出為 PDF 附加於正式文件。
+              </div>
+              <button type="submit" class="btn-primary">產生風險評估報告</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ===== 全域資料快取 =====
+  let devicesCache = [];
+  let filteredDevices = [];
+  const deviceScanCache = new Map();
+  let currentDeviceId = null;
+  let currentSortKey = "id";
+  let currentSortAsc = true;
+
+  function formatDateTime(isoString) {
+    if (!isoString) return "-";
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return "-";
+
+    // 將後端時間視為 UTC，手動轉成台灣時間 (UTC+8)
+    const local = new Date(d.getTime() + 8 * 60 * 60 * 1000);
+
+    const y  = local.getFullYear();
+    const m  = String(local.getMonth() + 1).padStart(2, "0");
+    const day = String(local.getDate()).padStart(2, "0");
+    const hh = String(local.getHours()).padStart(2, "0");
+    const mm = String(local.getMinutes()).padStart(2, "0");
+    return `${y}/${m}/${day} ${hh}:${mm}`;
+  }
+
+  function createRiskPill(level) {
+    if (!level || level === "none")
+      return '<span class="pill pill-none">none</span>';
+    if (level === "low") return '<span class="pill pill-low">low</span>';
+    if (level === "medium")
+      return '<span class="pill pill-medium">medium</span>';
+    return '<span class="pill pill-high">high</span>';
+  }
+
+  function createStatusChip(status) {
+    if (!status) return "";
+    return `<span class="status-chip">${status}</span>`;
+  }
+
+  function getSelectedScanIds() {
+    return Array.from(document.querySelectorAll(".scan-select:checked"))
+      .map((cb) => Number(cb.dataset.scanId))
+      .filter((id) => !Number.isNaN(id));
+  }
+
+  function updateSelectedScanState() {
+    const ids = getSelectedScanIds();
+    document.getElementById("report_scan_ids").value = ids.join(",");
+    if (currentDeviceId) {
+      loadRiskSummary(currentDeviceId, ids);
+    }
+  }
+
+  // ===== 設備清單：載入 + 搜尋 + 排序 =====
+  async function loadDevices() {
+    const tbody = document.getElementById("device-table-body");
+    tbody.innerHTML =
+      '<tr><td colspan="5" class="empty-hint">讀取設備資料中…</td></tr>';
+
+    try {
+      const res = await fetch("/devices");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      devicesCache = await res.json();
+      filteredDevices = devicesCache.slice();
+      renderDeviceTable();
+    } catch (err) {
+      console.error("loadDevices error", err);
+      tbody.innerHTML =
+        '<tr><td colspan="5" class="empty-hint error-hint">載入設備清單時發生錯誤，請稍後再試。</td></tr>';
+    }
+  }
+
+  function renderDeviceTable() {
+    const tbody = document.getElementById("device-table-body");
+    if (!filteredDevices.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="5" class="empty-hint">目前無符合條件的設備。</td></tr>';
+      return;
+    }
+
+    const devices = filteredDevices.slice().sort((a, b) => {
+      let va = a[currentSortKey];
+      let vb = b[currentSortKey];
+
+      if (currentSortKey === "last_risk_score") {
+        va = va == null ? -Infinity : va;
+        vb = vb == null ? -Infinity : vb;
+        return currentSortAsc ? va - vb : vb - va;
+      }
+
+      if (typeof va === "number" && typeof vb === "number") {
+        return currentSortAsc ? va - vb : vb - va;
+      }
+
+      va = (va || "").toString().toLowerCase();
+      vb = (vb || "").toString().toLowerCase();
+      if (va < vb) return currentSortAsc ? -1 : 1;
+      if (va > vb) return currentSortAsc ? 1 : -1;
+      return 0;
+    });
+
+    tbody.innerHTML = "";
+    devices.forEach((device) => {
+      const tr = document.createElement("tr");
+      tr.dataset.deviceId = device.id;
+      tr.innerHTML = `
+        <td>${device.id}</td>
+        <td>${device.name || "-"}</td>
+        <td>${device.ip_address || "-"}</td>
+        <td>${device.device_type || "-"}</td>
+        <td class="text-center">${device.criticality || "-"}</td>
+      `;
+      tr.addEventListener("click", () => onDeviceRowClick(device.id));
+      tbody.appendChild(tr);
+    });
+
+    markActiveDeviceRow(currentDeviceId);
+    updateSortIndicators();
+  }
+
+  function updateSortIndicators() {
+    document.querySelectorAll("th.sortable").forEach((th) => {
+      const key = th.dataset.sortKey;
+      const indicator = th.querySelector(".sort-indicator");
+      th.classList.remove("active-sort");
+      if (indicator) {
+        indicator.textContent = "↕";
+      }
+      if (key === currentSortKey) {
+        th.classList.add("active-sort");
+        if (indicator) {
+          indicator.textContent = currentSortAsc ? "↑" : "↓";
+        }
+      }
+    });
+  }
+
+  function setupDeviceSearch() {
+    const input = document.getElementById("device-search-input");
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        filteredDevices = devicesCache.slice();
+      } else {
+        filteredDevices = devicesCache.filter((d) => {
+          return (
+            (d.name || "").toLowerCase().includes(q) ||
+            (d.ip_address || "").toLowerCase().includes(q) ||
+            (d.device_type || "").toLowerCase().includes(q) ||
+            (d.category || "").toLowerCase().includes(q)
+          );
+        });
+      }
+      renderDeviceTable();
+    });
+  }
+
+  function setupDeviceSort() {
+    document.querySelectorAll("th.sortable").forEach((th) => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.sortKey;
+        if (currentSortKey === key) {
+          currentSortAsc = !currentSortAsc;
+        } else {
+          currentSortKey = key;
+          currentSortAsc = true;
+        }
+        renderDeviceTable();
+      });
+    });
+  }
+
+  function markActiveDeviceRow(deviceId) {
+    document.querySelectorAll("#device-table-body tr").forEach((tr) => {
+      if (Number(tr.dataset.deviceId) === deviceId) {
+        tr.classList.add("active-row");
+      } else {
+        tr.classList.remove("active-row");
+      }
+    });
+  }
+
+  // ===== 點選設備 =====
+  async function onDeviceRowClick(deviceId) {
+    if (currentDeviceId === deviceId) return;
+    currentDeviceId = deviceId;
+    markActiveDeviceRow(deviceId);
+
+    const empty = document.getElementById("device-material-empty");
+    const content = document.getElementById("device-material-content");
+    empty.style.display = "none";
+    content.style.display = "block";
+
+    const device = devicesCache.find((d) => d.id === deviceId);
+    if (device) {
+      document.getElementById("meta-device-name").textContent =
+        device.name || "-";
+      document.getElementById("meta-device-ip").textContent =
+        device.ip_address || "-";
+      document.getElementById("meta-device-type").textContent =
+        device.device_type || "-";
+      document.getElementById("meta-device-criticality").textContent =
+        device.criticality || "-";
+      document.getElementById("meta-device-risk-score").textContent =
+        device.last_risk_score != null
+          ? device.last_risk_score.toFixed(1)
+          : "-";
+    }
+
+    await loadDeviceScans(deviceId);
+  }
+
+  // ===== 載入設備掃描紀錄 =====
+  async function loadDeviceScans(deviceId) {
+    const tbody = document.getElementById("device-scan-table-body");
+    tbody.innerHTML =
+      '<tr><td colspan="6" class="empty-hint">讀取掃描紀錄中…</td></tr>';
+
+    let scans;
+    try {
+      if (deviceScanCache.has(deviceId)) {
+        scans = deviceScanCache.get(deviceId);
+      } else {
+        const res = await fetch(`/devices/${deviceId}/scans`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        scans = await res.json();
+        scans.sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
+        deviceScanCache.set(deviceId, scans);
+      }
+      if (currentDeviceId === deviceId) {
+        const last = scans[0];
+        const lastScanSpan = document.getElementById("meta-device-last-scan");
+        if (lastScanSpan) {
+          lastScanSpan.textContent = last ? formatDateTime(last.started_at) : "-";
+        }
+      }
+      if (!scans.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="6" class="empty-hint">這台設備目前尚未有任何掃描紀錄。</td></tr>';
+        updateSelectedScanState();
+        return;
+      }
+
+      tbody.innerHTML = "";
+      scans.forEach((scan) => {
+        const tr = document.createElement("tr");
+        tr.dataset.scanId = scan.id;
+        tr.innerHTML = `
+          <td class="checkbox-cell text-center">
+            <input type="checkbox" class="scan-select" data-scan-id="${scan.id}">
+          </td>
+          <td>#${scan.id}</td>
+          <td>${formatDateTime(scan.started_at)}</td>
+          <td class="text-right">${
+            scan.risk_score != null ? scan.risk_score.toFixed(1) : "-"
+          }</td>
+          <td class="text-center">${createRiskPill(
+            scan.risk_level || scan.risk || "none"
+          )}</td>
+          <td class="text-center">${createStatusChip(
+            scan.status || "completed"
+          )}</td>
+        `;
+        const checkbox = tr.querySelector(".scan-select");
+        checkbox.addEventListener("change", updateSelectedScanState);
+        tr.addEventListener("click", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          checkbox.checked = !checkbox.checked;
+          updateSelectedScanState();
+        });
+        tbody.appendChild(tr);
+      });
+
+      selectLatestScansForCurrentDevice(3);
+    } catch (err) {
+      console.error("loadDeviceScans error", err);
+      tbody.innerHTML =
+        '<tr><td colspan="5" class="empty-hint error-hint">載入掃描紀錄時發生錯誤，請稍後再試。</td></tr>';
+      updateSelectedScanState();
+    }
+  }
+
+  function selectLatestScansForCurrentDevice(count) {
+    const checkboxes = Array.from(
+      document.querySelectorAll("#device-scan-table-body .scan-select")
+    );
+    checkboxes.forEach((cb) => (cb.checked = false));
+    if (count && count > 0) {
+      checkboxes.slice(0, count).forEach((cb) => (cb.checked = true));
+    }
+    updateSelectedScanState();
+  }
+
+  function clearScanSelection() {
+    document
+      .querySelectorAll("#device-scan-table-body .scan-select")
+      .forEach((cb) => (cb.checked = false));
+    updateSelectedScanState();
+  }
+
+  // ===== 風險摘要 =====
+  async function loadRiskSummary(deviceId, scanIds) {
+    const container = document.getElementById("risk-summary-content");
+
+    if (!deviceId) {
+      container.innerHTML =
+        '<div class="empty-hint"><strong>尚未選取設備。</strong> 請先在左側選擇一台設備。</div>';
+      return;
+    }
+    if (!scanIds || !scanIds.length) {
+      container.innerHTML =
+        '<div class="empty-hint"><strong>尚未建立評估。</strong> 請勾選至少一筆要納入的掃描紀錄。</div>';
+      return;
+    }
+
+    container.innerHTML =
+      '<div class="empty-hint">根據選取的掃描紀錄計算中，請稍候…</div>';
+
+    try {
+      const params = new URLSearchParams();
+      params.set("device_ids", String(deviceId));
+      params.set("scan_ids", scanIds.join(","));
+      const res = await fetch("/risk-analysis/summary?" + params.toString());
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      renderRiskSummary(data);
+    } catch (err) {
+      console.error("loadRiskSummary error", err);
+      container.innerHTML =
+        '<div class="empty-hint error-hint">載入風險摘要時發生錯誤，請稍後再試。</div>';
+    }
+  }
+
+  function renderRiskSummary(summary) {
+    const container = document.getElementById("risk-summary-content");
+    if (!summary || !summary.total_vulnerabilities) {
+      container.innerHTML =
+        '<div class="empty-hint"><strong>尚未找到弱點。</strong> 目前選取的掃描紀錄中沒有掃描到弱點。</div>';
+      return;
+    }
+
+    const total = summary.total_vulnerabilities || 0;
+    const sev = summary.severity_counts || {};
+    const catList = summary.category_counts || [];
+
+    const critical = sev.critical || 0;
+    const high = sev.high || 0;
+    const medium = sev.medium || 0;
+    const low = sev.low || 0;
+
+    // 不再用 maxCat，直接用 total 來算比例
+
+    const categoryHtml = catList
+      .slice(0, 6)
+      .map((c) => {
+        const cnt = c.count || 0;
+        const percent = total ? Math.round((cnt / total) * 100) : 0;
+        // 至少 8%，讓很小的值還是看得到一點線
+        const width = total ? Math.max(8, percent) : 0;
+
+        return `
+          <div class="category-item">
+            <div class="category-label" title="${c.category || "-"}">${
+          c.category || "-"
+        }</div>
+            <div class="category-bar-wrap">
+              <div class="category-bar" style="width:${width}%;"></div>
+            </div>
+            <div class="category-count">
+              ${cnt}
+              <span class="category-percent">${percent}%</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = `
+      <div class="summary-grid">
+        <div class="summary-main-box">
+          <div class="summary-main-title">本次評估的弱點整體量化</div>
+          <div class="summary-main-sub">
+            根據所勾選的掃描紀錄統計，本設備共有 <strong>${total}</strong> 個已知弱點，其中 Critical / High 共 <strong>${
+      critical + high
+    }</strong> 筆。
+          </div>
+          <div class="summary-main-metrics">
+            <div class="metric-block">
+              <div class="metric-label">弱點總數</div>
+              <div class="metric-value">${total}</div>
+            </div>
+            <div class="metric-block">
+              <div class="metric-label">Critical / High</div>
+              <div class="metric-value" style="color:#b91c1c;">${
+                critical + high
+              }</div>
+              <div class="metric-tag">Critical：${critical}，High：${high}</div>
+            </div>
+            <div class="metric-block">
+              <div class="metric-label">Medium / Low</div>
+              <div class="metric-value" style="color:#92400e;">${
+                medium + low
+              }</div>
+              <div class="metric-tag">Medium：${medium}，Low：${low}</div>
+            </div>
+          </div>
+        </div>
+        <div class="summary-severity-list">
+          <div class="summary-main-title">嚴重度分佈</div>
+          <div class="severity-row">
+            <div class="severity-label"><span class="pill pill-high">critical</span></div>
+            <span class="severity-count">${critical}</span>
+          </div>
+          <div class="severity-row">
+            <div class="severity-label"><span class="pill pill-high">high</span></div>
+            <span class="severity-count">${high}</span>
+          </div>
+          <div class="severity-row">
+            <div class="severity-label"><span class="pill pill-medium">medium</span></div>
+            <span class="severity-count">${medium}</span>
+          </div>
+          <div class="severity-row">
+            <div class="severity-label"><span class="pill pill-low">low</span></div>
+            <span class="severity-count">${low}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="category-section">
+        <div class="category-title">依弱點類別統計（Top ${
+          Math.min(6, catList.length) || 0
+        }）</div>
+        ${
+          categoryHtml ||
+          '<div class="empty-hint">目前尚無可用的弱點類別統計。</div>'
+        }
+      </div>
+    `;
+  }
+
+  // ===== 風險指標計算（呼叫後端 TEBC API） =====
+function recalcRiskIndex() {
+  function getValue(name) {
+    const el = document.querySelector(`input[name="${name}"]:checked`);
+    return el ? Number(el.value) : null;
+  }
+
+  const t = getValue("factor_t");
+  const e = getValue("factor_e");
+  const b = getValue("factor_b");
+  const c = getValue("factor_c");
+
+  // 有任一個還沒選，就先不更新
+  if ([t, e, b, c].some((v) => v == null)) {
+    return;
+  }
+
+  const indexEl = document.getElementById("risk-index-value");
+  const badgeEl = document.getElementById("risk-level-badge");
+  const textEl = document.getElementById("risk-priority-text");
+  const boxEl = document.getElementById("system-suggestion");
+
+  fetch("/risk-analysis/tebc-preview", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      factor_t: t,
+      factor_e: e,
+      factor_b: b,
+      factor_c: c,
+    }),
+  })
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error("TEBC API 回應失敗：" + res.status);
+      }
+      return res.json();
+    })
+    .then((data) => {
+      const index = data.index;
+      const level = data.level;
+      const badgeClass = data.badge_class;
+      const text = data.text;
+      const boxClass = data.box_class;
+
+      if (indexEl) indexEl.textContent = index != null ? index : "-";
+      if (badgeEl) {
+        badgeEl.className = badgeClass || "badge-neutral";
+        badgeEl.textContent = level || "";
+      }
+      if (textEl && text) {
+        textEl.textContent = text;
+      }
+      if (boxEl && boxClass) {
+        boxEl.classList.remove("risk-low", "risk-medium", "risk-high");
+        boxEl.classList.add(boxClass);
+      }
+    })
+    .catch((err) => {
+      console.error("更新 TEBC 風險指標失敗", err);
+      // 出錯就暫時不更新 UI，避免前端自己算出另一套結果
+    });
+}
+
+
+  function setupFormSubmitGuard() {
+    const form = document.getElementById("risk-report-form");
+    form.addEventListener("submit", (e) => {
+      const ids = getSelectedScanIds();
+      if (!ids.length) {
+        e.preventDefault();
+        alert("請先勾選至少一筆要納入評估的掃描紀錄，再產生風險評估報告。");
+        return;
+      }
+      document.getElementById("report_scan_ids").value = ids.join(",");
+    });
+  }
+
+  function setupEvents() {
+    document
+      .getElementById("btn-select-last-one")
+      .addEventListener("click", () => {
+        selectLatestScansForCurrentDevice(1);
+      });
+    document
+      .getElementById("btn-select-last-three")
+      .addEventListener("click", () => {
+        selectLatestScansForCurrentDevice(3);
+      });
+    document
+      .getElementById("btn-select-clear")
+      .addEventListener("click", () => {
+        clearScanSelection();
+      });
+
+    document
+      .querySelectorAll('.factor-options input[type="radio"]')
+      .forEach((radio) => {
+        radio.addEventListener("change", recalcRiskIndex);
+      });
+
+    setupFormSubmitGuard();
+    recalcRiskIndex();
+
+    setupDeviceSearch();
+    setupDeviceSort();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadDevices();
+    setupEvents();
+  });
+</script>
+</body>
+</html>
