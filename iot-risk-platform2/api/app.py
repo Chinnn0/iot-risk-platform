@@ -864,13 +864,13 @@ class MonitorAlertOut(BaseModel):
     level: str
     message: str
     created_at: str
-
+    is_read: bool = False
 
 def _ensure_monitor_alerts_table(db: Session) -> None:
     """
-    確保 monitor_alerts 表存在。
-    注意要用 sqlalchemy.text() 包住 SQL 字串，避免 2.x 拒絕執行裸字串。
+    確保 monitor_alerts 表存在，並至少有 is_read 欄位。
     """
+    # 建表（若表已存在，這裡不會改變原本欄位）
     db.execute(
         text(
             """
@@ -879,12 +879,26 @@ def _ensure_monitor_alerts_table(db: Session) -> None:
                 device_id INTEGER NOT NULL,
                 level TEXT NOT NULL,
                 message TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0
             );
             """
         )
     )
     db.commit()
+
+    # 舊版資料庫可能沒有 is_read 欄位，再補上（已存在就會丟錯，直接忽略）
+    try:
+        db.execute(
+            text(
+                "ALTER TABLE monitor_alerts "
+                "ADD COLUMN is_read INTEGER NOT NULL DEFAULT 0;"
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+
 
 
 def _create_monitor_alert(db: Session, device_id: int, level: str, message: str) -> bool:
@@ -952,7 +966,7 @@ def _get_recent_monitor_alerts(
         rows = db.execute(
             text(
                 """
-                SELECT id, device_id, level, message, created_at
+                SELECT id, device_id, level, message, created_at, is_read
                 FROM monitor_alerts
                 WHERE device_id = :device_id
                 ORDER BY created_at DESC
@@ -965,7 +979,7 @@ def _get_recent_monitor_alerts(
         rows = db.execute(
             text(
                 """
-                SELECT id, device_id, level, message, created_at
+                SELECT id, device_id, level, message, created_at, is_read
                 FROM monitor_alerts
                 ORDER BY created_at DESC
                 LIMIT :limit
@@ -1177,7 +1191,7 @@ def get_recent_alerts(
     device_map = {d.id: d for d in devices}
 
     for r in rows:
-        alert_id, dev_id, level, message, created_at = r
+        alert_id, dev_id, level, message, created_at, is_read = r
         dev = device_map.get(dev_id)
         device_name = dev.name if dev else f"Device {dev_id}"
         alerts.append(
@@ -1188,12 +1202,51 @@ def get_recent_alerts(
                 level=level,
                 message=message,
                 created_at=created_at,
+                is_read=bool(is_read),
             )
         )
     return alerts
 
+@app.post("/alerts/{alert_id}/read")
+def mark_alert_read(alert_id: int, db: Session = Depends(get_db)):
+    """
+    將單一告警標記為已讀。
+    """
+    _ensure_monitor_alerts_table(db)
+    db.execute(
+        text("UPDATE monitor_alerts SET is_read = 1 WHERE id = :id"),
+        {"id": alert_id},
+    )
+    db.commit()
+    return {"status": "ok"}
 
-async def _monitor_all_devices_loop(interval_seconds: int = 3):
+
+@app.post("/alerts/read-all")
+def mark_all_alerts_read(
+    device_id: Optional[int] = Query(
+        None, description="若指定則只標記該設備的告警為已讀"
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    將全部（或指定設備）的告警標記為已讀。
+    給前端「清除告警 / 全部已讀」使用。
+    """
+    _ensure_monitor_alerts_table(db)
+    if device_id is not None:
+        db.execute(
+            text(
+                "UPDATE monitor_alerts "
+                "SET is_read = 1 WHERE device_id = :device_id"
+            ),
+            {"device_id": device_id},
+        )
+    else:
+        db.execute(text("UPDATE monitor_alerts SET is_read = 1"))
+    db.commit()
+    return {"status": "ok"}
+
+async def _monitor_all_devices_loop(interval_seconds: int = 300):
     """
     背景排程：
     - 伺服器啟動後，每隔 interval_seconds 秒（預設 300 秒 = 5 分鐘）
@@ -1641,43 +1694,34 @@ async def official_report(
 
 
 # ---------- 前端頁面路由 ----------
-# 為了使「總覽、設備管理、掃描歷史、報告下載、威脅建模、風險分析」分別呈現於不同頁面，
-# 在 /ui 前綴下新增多個 HTML 路由。這些路由僅渲染模板，實際資料將由各模板內的
-# JavaScript 透過 API 端點（例如 /dashboard/summary、/devices、/scans）取得。
 
 @app.get("/ui/summary", response_class=HTMLResponse)
 def ui_summary(request: Request):
-    """儀表板總覽頁：顯示 KPI 數據與 Top 5 高風險設備。"""
     return templates.TemplateResponse("summary.html", {"request": request})
-
 
 @app.get("/ui/devices", response_class=HTMLResponse)
 def ui_devices(request: Request):
-    """設備管理頁：列出所有設備並提供新增、掃描、刪除功能。"""
     return templates.TemplateResponse("devices.html", {"request": request})
-
 
 @app.get("/ui/scans", response_class=HTMLResponse)
 def ui_scans(request: Request):
-    """掃描歷史頁：顯示最近掃描任務與其風險分數、報告連結。"""
     return templates.TemplateResponse("scans.html", {"request": request})
 
 @app.get("/ui/device-risk", response_class=HTMLResponse)
 def ui_device_risk_overview(request: Request):
-    """
-    設備風險總覽頁：
-    - 左側：設備清單（名稱、IP、設備類型、重要程度、最新風險等級）
-    - 右側：單一設備的風險概況（最近掃描、風險分數、嚴重度分布）
-    前端會再呼叫 /devices 與 /risk-assessment/devices/{id}/evaluate 取得實際資料。
-    """
     return templates.TemplateResponse("device_risk_overview.html", {"request": request})
 
 @app.get("/ui/scan", response_class=HTMLResponse)
 def ui_scan(request: Request):
-    """
-    弱點掃描頁：可選擇設備、啟動掃描並即時看到結果。
-    """
     return templates.TemplateResponse("scan.html", {"request": request})
+
+@app.get("/ui/risk", response_class=HTMLResponse)
+def ui_risk(request: Request):
+    return templates.TemplateResponse("risk.html", {"request": request})
+
+@app.get("/ui/monitor", response_class=HTMLResponse)
+def ui_monitor(request: Request):
+    return templates.TemplateResponse("monitor.html", {"request": request})
 
 
 @app.get("/risk-analysis/summary")

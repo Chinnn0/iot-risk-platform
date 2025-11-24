@@ -27,10 +27,6 @@
       font-size: 24px;
       letter-spacing: 1px;
     }
-    header .subtitle {
-      font-size: 13px;
-      opacity: 0.85;
-    }
 
     nav.nav {
       background: #fff;
@@ -49,6 +45,7 @@
       font-size: 14px;
       padding-bottom: 3px;
       border-bottom: 2px solid transparent;
+      position: relative;
     }
     nav.nav a:hover {
       border-bottom-color: #90caf9;
@@ -276,6 +273,26 @@
       text-align: right;
       margin-top: 8px;
     }
+
+    /* 導覽列上的監控告警 badge ------------------------ */
+    .nav-alert-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #e53935;
+      color: #fff;
+      font-size: 11px;
+      padding: 0 6px;
+      margin-left: 4px;
+      transform: translateY(-1px);
+      box-shadow: 0 0 0 1px #ffffff;
+    }
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
@@ -295,6 +312,11 @@
       <a href="/ui/scan">弱點掃描</a>
       <a href="/ui/scans">掃描歷史</a>
       <a href="/ui/risk">風險分析</a>
+      <!-- 新增：監控紀錄 導向按鈕 + 告警數字 -->
+      <a href="/ui/monitor" id="nav-monitor-link">
+        監控紀錄
+        <span id="nav-alert-badge" class="nav-alert-badge hidden">0</span>
+      </a>
     </div>
   </nav>
 
@@ -439,9 +461,7 @@
 
     function parseUtcToDate(value) {
       if (!value) return null;
-      // API 可能回傳 "2025-11-16T12:34:56" 或含 Z，都當作 UTC 處理
-      const s = value.endsWith('Z') ? value : value + 'Z';
-      const d = new Date(s);
+      const d = new Date(value);
       if (isNaN(d.getTime())) return null;
       return d;
     }
@@ -452,6 +472,30 @@
       const now = new Date();
       el.textContent = now.toLocaleString('zh-Hant-TW', { timeZone: 'Asia/Taipei' });
     }
+
+    /* 監控告警數量 → 導覽列 badge -------------------- */
+    async function updateNavAlertBadge() {
+      const badge = document.getElementById('nav-alert-badge');
+      if (!badge) return;
+      try {
+        const res = await fetch('/alerts/recent?limit=200');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const alerts = await res.json();
+        // 只計算「未讀」的 warning 告警
+        const warningCount = alerts.filter(a =>
+          (a.level || '').toLowerCase() === 'warning' && !a.is_read
+        ).length;
+        if (warningCount > 0) {
+          badge.textContent = warningCount > 99 ? '99+' : String(warningCount);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      } catch (err) {
+        console.error('updateNavAlertBadge error', err);
+      }
+    }
+
 
     /* 載入 summary 數據 + 風險分布圖 --------------------- */
     async function loadSummary() {
@@ -666,9 +710,10 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       updateNowTime();
-      setInterval(updateNowTime, 100); // 每分鐘更新一次顯示時間
+      setInterval(updateNowTime, 100);
       loadSummary();
       loadTrendChart();
+      updateNavAlertBadge();
     });
   </script>
 </body>
