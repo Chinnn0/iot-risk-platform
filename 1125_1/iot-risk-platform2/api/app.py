@@ -3,6 +3,7 @@ import pdfkit
 import socket
 import smtplib
 import asyncio
+import subprocess
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Literal, List, Dict
 from zoneinfo import ZoneInfo
@@ -85,11 +86,20 @@ class Device(BaseModel):
     is_online: Optional[bool] = None
     last_online_check_at: Optional[datetime] = None
 
+    # 掃描相關狀態（非資料表欄位，由 API 計算填入）
+    # scan_status:
+    #   - "not_scanned"             → 尚未掃描
+    #   - "scannable"               → 最近掃描有偵測到可掃描服務
+    #   - "temporarily_unscannable" → 最近掃描未偵測到可掃描服務
+    scan_status: Optional[str] = None
+    latest_scan_finished_at: Optional[datetime] = None
+
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True  # 讓 Pydantic 可以從 ORM 物件建立
+
 
 class DeviceUpdate(BaseModel):
     name: Optional[str] = None
@@ -200,8 +210,20 @@ def device_risk_page(request: Request, device_id: int, db: Session = Depends(get
     return templates.TemplateResponse("device_risk.html", context)
 @app.get("/devices", response_model=List[Device])
 def list_devices(db: Session = Depends(get_db)):
+    """
+    取得設備清單，同時帶出：
+      - 監控在線狀態（is_online, last_online_check_at）
+      - 掃描狀態（scan_status, latest_scan_finished_at）
+    """
     devices = db.query(DeviceModel).all()
+    # 為每台設備補上掃描狀態，讓前端在詳細資訊中顯示
+    for d in devices:
+        scan_status, latest_finished = _get_scan_status_for_device(db, d.id)
+        # 這兩個欄位不是資料表欄位，由 Pydantic Device 額外接收
+        d.scan_status = scan_status
+        d.latest_scan_finished_at = latest_finished
     return devices
+
 @app.post("/devices", response_model=Device)
 def create_device(payload: "DeviceCreate", db: Session = Depends(get_db)):
     # 檢查 IP 是否已存在
@@ -239,10 +261,18 @@ def get_device(device_id: int, db: Session = Depends(get_db)):
     device = db.query(DeviceModel).filter(DeviceModel.id == device_id).first()
     if not device:
         raise HTTPException(status_code=404, detail="找不到該設備")
+
+    # 同 list_devices，一併帶出掃描狀態
+    scan_status, latest_finished = _get_scan_status_for_device(db, device.id)
+    device.scan_status = scan_status
+    device.latest_scan_finished_at = latest_finished
+
     return device
+
 class DeviceOnlineStatus(BaseModel):
     device_id: int
     is_online: Optional[bool] = None
+
 
 @app.get("/devices/{device_id}/online", response_model=DeviceOnlineStatus)
 def check_device_online(device_id: int, db: Session = Depends(get_db)):
@@ -251,17 +281,23 @@ def check_device_online(device_id: int, db: Session = Depends(get_db)):
     if not device:
         raise HTTPException(status_code=404, detail="找不到該設備")
 
-    is_online: Optional[bool] = None
     try:
-        # 用 16 個 IOT_PORTS 做一次快速探測
-        probe_result = _probe_ports(device.ip_address, IOT_PORTS, timeout=0.5)
-        # 只要有任一 port 有回應，就視為目前在線
-        is_online = any(probe_result.values())
+        # 改用 ping 來判斷是否在線
+        is_online = _ping_host(device.ip_address, timeout=0.3)
     except Exception:
         # 探測本身出錯，狀態就先給 None（前端可以顯示「未知」）
         is_online = None
 
+    # ★ 新增這一段：把結果寫回資料庫，避免和背景監控不同步
+    if is_online is not None:
+        device.is_online = is_online
+        device.last_online_check_at = datetime.utcnow()
+        db.commit()
+        # 如果你後面還會用到 device 的欄位，可以加這行
+        # db.refresh(device)
+
     return DeviceOnlineStatus(device_id=device.id, is_online=is_online)
+
 
 @app.patch("/devices/{device_id}", response_model=Device)
 def update_device(device_id: int, payload: DeviceUpdate, db: Session = Depends(get_db)):
@@ -765,6 +801,31 @@ def _get_recent_monitor_alerts(db: Session, limit: int = 50, device_id: Optional
             {"limit": limit},
         ).fetchall()
     return rows
+def _get_scan_status_for_device(db: Session, device_id: int) -> tuple[str, Optional[datetime]]:
+    """
+    根據最近一次完成的掃描結果，推導設備目前的「掃描狀態」。
+
+    回傳:
+      - scan_status: "not_scanned" / "scannable" / "temporarily_unscannable"
+      - latest_finished_at: 最近一次完成掃描的時間（若無則為 None）
+    """
+    scan = (
+        db.query(ScanTask)
+        .filter(ScanTask.device_id == device_id, ScanTask.status == "completed")
+        .order_by(ScanTask.finished_at.desc())
+        .first()
+    )
+    if not scan:
+        return "not_scanned", None
+
+    # total_open_ports 可能為 None，先轉成整數再判斷
+    total_open = scan.total_open_ports or 0
+    if total_open > 0:
+        return "scannable", scan.finished_at
+    else:
+        # 有完成掃描，但未偵測到可供本系統使用的開放服務
+        return "temporarily_unscannable", scan.finished_at
+
 def _get_baseline_ports_for_device(db: Session, device_id: int) -> tuple[List[int], Optional[ScanTask]]:
     scan = (
         db.query(ScanTask)
@@ -782,6 +843,34 @@ def _get_baseline_ports_for_device(db: Session, device_id: int) -> tuple[List[in
     if not ports:
         ports.update(IOT_PORTS)
     return sorted(ports), scan
+def _ping_host(ip: str, timeout: float = 0.3, count: int = 1) -> bool:
+    """使用系統 ping 指令檢查主機是否在線。
+
+    會根據作業系統自動選擇參數：
+    - Windows: ping -n <count> -w <timeout_ms>
+    - Linux/macOS: ping -c <count> -W <timeout_s>
+    """
+    if not ip:
+        return False
+
+    # Windows 與類 Unix 的 ping 參數不同
+    if os.name == "nt":
+        # -w 的單位是毫秒
+        cmd = ["ping", "-n", str(count), "-w", str(int(timeout * 1000)), ip]
+    else:
+        # -W 的單位是秒（整數），-c 是封包數
+        cmd = ["ping", "-c", str(count), "-W", str(int(timeout)), ip]
+
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return result.returncode == 0
+    except Exception:
+        return False
+
 def _probe_ports(ip: str, ports: List[int], timeout: float = 1.0) -> dict[int, bool]:
     results: dict[int, bool] = {}
     for p in sorted(set(ports)):
@@ -799,17 +888,23 @@ def _monitor_single_device(db: Session, device: DeviceModel) -> DeviceMonitorRes
     else:
         latest_scan_id = latest_scan.id if latest_scan else None
 
-    # 2) 輕量探測目前開放 port
-    probe_result = _probe_ports(device.ip_address, baseline_ports)
-    current_open_ports = sorted([p for p, ok in probe_result.items() if ok])
+    # 1) 先用 ping 判斷是否在線
+    online = _ping_host(device.ip_address, timeout=0.3)
 
-    # 視為「在線」：至少有一個 port 有回應
-    online = len(current_open_ports) > 0
+    # 2) 若在線，再輕量探測目前開放 port（用來偵測 port 變化）
+    if online:
+        probe_result = _probe_ports(device.ip_address, baseline_ports)
+        current_open_ports = sorted([p for p, ok in probe_result.items() if ok])
+    else:
+        probe_result = {}
+        current_open_ports = []
 
     # 更新設備當前在線狀態與最後檢查時間，讓 /devices 可以直接帶出結果
     device.is_online = online
     device.last_online_check_at = datetime.utcnow()
+    db.commit()
 
+    # 3) 比對 baseline 與目前開放 port：只有在線時才有意義
     if latest_scan_id is not None:
         baseline_set = set(baseline_ports)
         current_set = set(current_open_ports)
@@ -819,6 +914,7 @@ def _monitor_single_device(db: Session, device: DeviceModel) -> DeviceMonitorRes
         new_open = []
         closed = []
 
+    # 4) 根據在線狀態與 port 變化決定告警內容
     if not online:
         level = "warning"
         message = "設備目前疑似離線"
@@ -913,7 +1009,7 @@ def _monitor_all_devices_once():
                 print(f"[MONITOR] 監控設備 {device.id} 發生錯誤：{e}")
     finally:
         db.close()
-async def _monitor_all_devices_loop(interval_seconds: int = 10):
+async def _monitor_all_devices_loop(interval_seconds: int = 3):
     await asyncio.sleep(5)
     while True:
         await asyncio.to_thread(_monitor_all_devices_once)

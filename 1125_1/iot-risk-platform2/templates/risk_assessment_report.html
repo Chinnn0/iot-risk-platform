@@ -17,183 +17,75 @@
 
     .page {
       max-width: 960px;
-      margin: 16px auto;
-      padding: 24px 28px 32px;
+      margin: 0 auto;
+      padding: 32px 40px 40px;
       background: #ffffff;
       border-radius: 16px;
-      box-shadow:
-        0 10px 15px -3px rgba(15, 23, 42, 0.08),
-        0 4px 6px -2px rgba(15, 23, 42, 0.03);
-      border: 1px solid #e5e7eb;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
     }
 
     header {
       border-bottom: 1px solid #e5e7eb;
-      padding-bottom: 14px;
-      margin-bottom: 18px;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
     }
 
     h1 {
+      margin: 0;
       font-size: 24px;
-      margin: 0 0 8px;
+      letter-spacing: 0.06em;
       color: #111827;
     }
 
-    .meta-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      color: #4b5563;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .tag-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      background: #e0f2fe;
-      color: #0369a1;
-      border: 1px solid #bae6fd;
+    h1 span.sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 400;
+      color: #6b7280;
+      letter-spacing: 0.12em;
     }
 
     h2 {
       font-size: 18px;
-      margin: 0 0 8px;
+      margin: 24px 0 8px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 4px;
       color: #111827;
     }
 
     h3 {
-      font-size: 15px;
-      margin: 14px 0 6px;
-      color: #111827;
+      font-size: 14px;
+      margin: 18px 0 6px;
     }
 
-    section {
-      margin-bottom: 18px;
+    p {
+      margin: 4px 0 8px;
+      font-size: 13px;
+      line-height: 1.7;
     }
 
-    .section-note {
-      margin: 0 0 10px;
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
       font-size: 12px;
-      color: #6b7280;
-      line-height: 1.5;
-    }
-
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.8fr);
-      gap: 10px;
-    }
-
-    .card {
-      border-radius: 12px;
-      border: 1px solid #e5e7eb;
-      padding: 10px 12px;
-      background: #f9fafb;
-    }
-
-    .card-strong {
-      background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
-      border: none;
-      color: #eff6ff;
-    }
-
-    .card-title {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.11em;
-      color: #6b7280;
-      margin-bottom: 4px;
-    }
-
-    .card-strong .card-title {
-      color: rgba(239, 246, 255, 0.8);
-    }
-
-    .card-value {
-      font-size: 22px;
-      font-weight: 700;
-    }
-
-    .card-sub {
-      font-size: 12px;
-      color: #6b7280;
-      margin-top: 4px;
-    }
-
-    .card-strong .card-sub {
-      color: rgba(239, 246, 255, 0.9);
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 6px 6px;
-      border-bottom: 1px solid #e5e7eb;
-      vertical-align: top;
-    }
-
-    thead th {
-      border-bottom: 1px solid #d1d5db;
-      background: #f9fafb;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-    }
-
-    tr:nth-child(even) td {
-      background: #f9fafb;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .badge-high   { background: #fee2e2; color: #b91c1c; }
-    .badge-medium { background: #fef3c7; color: #92400e; }
-    .badge-low    { background: #dcfce7; color: #166534; }
-    .badge-none   { background: #e5e7eb; color: #374151; }
-
-    .tag {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 6px;
-      border-radius: 999px;
-      font-size: 11px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      margin-right: 4px;
-      margin-bottom: 2px;
-    }
-
-    .tag-neutral {
-      background: #f3f4f6;
       color: #4b5563;
     }
 
-    .tag-high {
-      background: #fee2e2;
-      color: #b91c1c;
+    .meta-row span {
+      white-space: nowrap;
+    }
+
+    .section-note {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 2px;
+      margin-bottom: 10px;
+    }
+
+    section {
+      margin-bottom: 20px;
     }
 
     .metrics-grid {
@@ -220,196 +112,213 @@
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #6b7280;
       margin-bottom: 4px;
-    }
-
-    .metric-card.primary .metric-label {
-      color: rgba(239, 246, 255, 0.8);
     }
 
     .metric-value {
       font-size: 18px;
       font-weight: 700;
+      margin-bottom: 2px;
     }
 
-    .metric-subtitle {
+    .metric-desc {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .card {
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      padding: 10px 12px;
+      background: #ffffff;
+    }
+
+    .card-title {
       font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
       color: #6b7280;
+      margin-bottom: 4px;
+    }
+
+    .card-value {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
       margin-top: 4px;
     }
 
-    .metric-card.primary .metric-subtitle {
-      color: rgba(239, 246, 255, 0.85);
+    th, td {
+      text-align: left;
+      padding: 6px 6px;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      color: #374151;
+      white-space: nowrap;
+    }
+
+    tr:nth-child(even) td {
+      background: #fcfcff;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      color: #374151;
+    }
+
+    .badge-high {
+      background: #fee2e2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    .badge-medium {
+      background: #ffedd5;
+      border-color: #fed7aa;
+      color: #92400e;
+    }
+
+    .badge-low {
+      background: #ecfdf3;
+      border-color: #bbf7d0;
+      color: #166534;
+    }
+
+    .badge-none {
+      background: #f3f4f6;
+      border-color: #e5e7eb;
+      color: #4b5563;
+    }
+
+    .risk-level-text {
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+
+    .risk-level-high {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .risk-level-medium {
+      background: #ffedd5;
+      color: #92400e;
+    }
+
+    .risk-level-low {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .risk-level-none {
+      background: #e5e7eb;
+      color: #374151;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      color: #374151;
+      margin: 0 4px 4px 0;
+    }
+
+    .tag-neutral {
+      background: #f3f4f6;
+      color: #4b5563;
+    }
+
+    .tag-high {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 12px;
+    }
+
+    .summary-box {
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
     }
 
     .scenario-list {
       display: grid;
       grid-template-columns: 1fr;
       gap: 8px;
-      margin-top: 4px;
     }
 
     .scenario-card {
-      border-radius: 12px;
+      border-radius: 10px;
       border: 1px solid #e5e7eb;
-      padding: 10px 12px;
-      background: #f9fafb;
-    }
-
-    .scenario-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 4px;
+      background: #ffffff;
+      padding: 8px 10px;
     }
 
     .scenario-title {
+      font-weight: 600;
+      margin-bottom: 4px;
       font-size: 13px;
-      font-weight: 600;
-      color: #111827;
     }
 
-    .scenario-body {
-      font-size: 12px;
-      color: #4b5563;
-      margin-top: 4px;
-      line-height: 1.5;
-    }
-
-    .scenario-steps {
-      margin: 6px 0 0 18px;
-      padding: 0;
-      font-size: 12px;
-      color: #4b5563;
-    }
-
-    .scenario-steps li {
-      margin-bottom: 2px;
-    }
-
-    .footer-note {
-      margin-top: 12px;
-      font-size: 11px;
-      color: #9ca3af;
-      border-top: 1px dashed #e5e7eb;
-      padding-top: 8px;
-    }
-
-    .dread-table {
-      margin-top: 4px;
-    }
-
-    .dread-table td:first-child {
-      white-space: nowrap;
-    }
-
-    .risk-level-text {
-      font-weight: 600;
-      font-size: 12px;
-    }
-
-    .risk-level-high {
-      color: #b91c1c;
-    }
-
-    .risk-level-medium {
-      color: #92400e;
-    }
-
-    .risk-level-low {
-      color: #166534;
-    }
-
-    .risk-level-none {
-      color: #4b5563;
-    }
-
-    .info-list {
-      margin: 0;
-      padding-left: 18px;
-      font-size: 12px;
-      color: #4b5563;
-    }
-
-    .info-list li {
-      margin-bottom: 2px;
-    }
-
-    .summary-box {
-      border-radius: 12px;
-      border: 1px dashed #cbd5f5;
-      background: #f9fafb;
-      padding: 10px 12px;
-      font-size: 12px;
-      color: #374151;
-      margin-top: 4px;
-    }
-
-    .summary-box strong {
-      color: #111827;
-    }
-
-    .section-hint {
-      font-size: 11px;
-      color: #9ca3af;
-      margin-top: 2px;
-    }
-
-    .risk-score-em {
-      font-size: 20px;
-      font-weight: 700;
-      color: #1d4ed8;
-    }
-
-    .risk-score-label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #6b7280;
-    }
-
-    .highlight-box {
-      border-radius: 12px;
-      border: 1px solid #bfdbfe;
-      background: #eff6ff;
-      padding: 10px 12px;
-      font-size: 12px;
-      color: #1e3a8a;
-      margin-top: 4px;
-    }
-
-    .highlight-box strong {
-      color: #1e3a8a;
-    }
-
-    .two-col {
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr);
-      gap: 10px;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      font-size: 11px;
-      margin-right: 6px;
-      margin-bottom: 3px;
-      border: 1px solid #bfdbfe;
-    }
-
-    .pill-label {
+    .scenario-meta {
       font-size: 11px;
       color: #6b7280;
       margin-bottom: 4px;
     }
 
-    .pill-group {
-      margin-bottom: 3px;
+    .scenario-body {
+      font-size: 12px;
+      color: #374151;
+      line-height: 1.6;
     }
 
     .overall-risk-box {
@@ -441,150 +350,110 @@
     }
 
     .overall-risk-text {
-      font-size: 12px;
-      color: #4b5563;
+      font-size: 13px;
+      color: #374151;
+      line-height: 1.6;
     }
 
-    .overall-risk-text strong {
-      color: #111827;
-    }
-
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 4px;
-      font-size: 12px;
-    }
-
-    .table th,
-    .table td {
-      padding: 4px 6px;
-      border-bottom: 1px solid #e5e7eb;
-      text-align: left;
-    }
-
-    .table thead th {
-      background: #f9fafb;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #6b7280;
-    }
-
-    .risk-summary-textarea {
-      width: 100%;
-      min-height: 60px;
-      font-size: 12px;
-      border-radius: 8px;
-      border: 1px solid #e5e7eb;
-      padding: 6px 8px;
-      resize: vertical;
-      font-family: inherit;
-    }
-
-    .risk-summary-label {
+    .footer-note {
+      margin-top: 18px;
       font-size: 11px;
       color: #6b7280;
-      margin-bottom: 2px;
-    }
-
-    .risk-summary-note {
-      font-size: 11px;
-      color: #9ca3af;
-      margin-top: 2px;
-    }
-
-    .badge-level {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid #e5e7eb;
-      font-size: 11px;
-      color: #9ca3af;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 8px;
     }
 
     @media print {
-        body {
-            background: #ffffff;
-        }
+      body {
+        background: #ffffff;
+      }
 
-        .page-wrap {
-            box-shadow: none;
-            margin: 0;
-            padding: 0;
-        }
+      .page {
+        max-width: 100%;
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+        padding: 16mm 18mm 18mm;
+      }
 
-        header {
-            margin-top: 0;
-            padding-top: 0;
-            border-bottom: 1px solid #e5e7eb;
-        }
+      h1 {
+        font-size: 20px;
+      }
 
-        section {
-            page-break-inside: avoid;
-        }
+      h2 {
+        font-size: 16px;
+      }
 
-        .badge {
-            background: #ffffff !important;
-            color: #111827 !important;
-            border: 1px solid #9ca3af !important;
-        }
+      h3 {
+        font-size: 13px;
+      }
+
+      .card, .metric-card {
+        box-shadow: none;
+      }
     }
-
   </style>
-
 </head>
 <body>
 <div class="page">
-  <!-- 標題 & 基本資訊 -->
   <header>
-    <h1>IoT 資安風險評估報告</h1>
+    <h1>
+      IoT 資安風險評估報告
+      <span class="sub">IOT SECURITY RISK ASSESSMENT REPORT</span>
+    </h1>
     <div class="meta-row">
-      <div>
-        <span>
-          生成時間：
-          {% if generated_at %}
-            {{ generated_at.strftime("%Y-%m-%d %H:%M") }}
-          {% else %}
-            （未提供時間）
-          {% endif %}
-        </span>
-        <span style="margin-left: 10px;">
-          報告範圍：所選設備 / 掃描紀錄彙總
-        </span>
-      </div>
-      <div>
-        <span class="tag-pill">自動產製 · IoT 資安風險平台</span>
-      </div>
+      <span>
+        生成時間：
+        {% if generated_at %}
+          {{ generated_at.strftime("%Y-%m-%d %H:%M") }}
+        {% else %}
+          （未提供時間）
+        {% endif %}
+      </span>
+      <span>
+        評估範圍：
+        {{ scope_desc or "（尚未填寫範圍描述）" }}
+      </span>
+      <span>
+        納入掃描紀錄數：{{ scan_count or 0 }} 筆
+      </span>
     </div>
   </header>
 
-  <!-- 一、風險總覽 KPI -->
-  <section style="margin-top: 24px;">
+  <!-- 一、風險總覽 -->
+  <section>
     <h2>一、風險總覽</h2>
-    <div class="grid-4">
-      <div class="card card-strong">
-        <div class="card-title">平均風險分數</div>
-        <div class="card-value">{{ avg_score|default(0) }}</div>
-        <div class="card-sub">所選掃描的平均風險程度（0–100）。</div>
+    <p class="section-note">
+      本節提供本次評估範圍內 IoT 設備的整體風險輪廓，包含平均風險分數、最高分及整體弱點量，協助管理階層快速掌握全貌。
+    </p>
+
+    <div class="metrics-grid">
+      <div class="metric-card primary">
+        <div class="metric-label">平均風險分數</div>
+        <div class="metric-value">
+          {% if avg_score is not none %}
+            {{ "%.1f"|format(avg_score) }}
+          {% else %}
+            N/A
+          {% endif %}
+        </div>
+        <div class="metric-desc">納入評估的所有設備之平均風險程度（0–100）。</div>
       </div>
-      <div class="card">
-        <div class="card-title">最高風險分數</div>
-        <div class="card-value">{{ max_score|default(0) }}</div>
-        <div class="card-sub">單一掃描中最高的風險分數。</div>
+      <div class="metric-card">
+        <div class="metric-label">最高風險分數</div>
+        <div class="metric-value">
+          {% if max_score is not none %}
+            {{ "%.1f"|format(max_score) }}
+          {% else %}
+            N/A
+          {% endif %}
+        </div>
+        <div class="metric-desc">單一設備中風險分數最高者，可作為優先關注的對象。</div>
       </div>
-      <div class="card">
-        <div class="card-title">涵蓋掃描數量</div>
-        <div class="card-value">{{ scan_count|default(0) }}</div>
-        <div class="card-sub">本次報告中納入的掃描次數。</div>
-      </div>
-      <div class="card">
-        <div class="card-title">弱點總數</div>
-        <div class="card-value">{{ vuln_total|default(0) }}</div>
-        <div class="card-sub">所有掃描彙總後的弱點件數。</div>
+      <div class="metric-card">
+        <div class="metric-label">弱點總數</div>
+        <div class="metric-value">{{ vuln_total|default(0) }}</div>
+        <div class="metric-desc">所有掃描彙總後的弱點件數。</div>
       </div>
     </div>
 
@@ -621,32 +490,31 @@
         <div class="card-value" style="font-size:18px;">
           {{ severity_counts.low|default(0) }}
         </div>
-        <div class="card-sub">可併入例行作業處理。</div>
+        <div class="card-sub">影響較小，可視資源情形安排處理。</div>
       </div>
     </div>
 
-    {% if sev_total == 0 %}
+    {% if sev_total > 0 %}
       <p class="section-note">
-        本次選取的掃描紀錄中，Critical / High / Medium / Low 四個嚴重度件數皆為 0，
-        可能代表目前僅偵測到資訊性項目，或尚未完成弱點嚴重度對應，建議搭配原始掃描報告再次確認。
+        以上統計係以 CVSS 或平台規則轉換而來，Critical/High 項目代表攻擊成功後對營運或資訊可能造成較大衝擊，建議列入短期改善計畫。
       </p>
     {% endif %}
   </section>
 
-  <!-- 二、掃描紀錄一覽（對應 Step1） -->
+  <!-- 二、掃描紀錄一覽 -->
   <section>
     <h2>二、掃描紀錄一覽</h2>
     <p class="section-note">
-      以下為本次報告所涵蓋的掃描紀錄，對應於風險分析頁 Step 1 所勾選的掃描結果，
-      可用來快速了解每台設備的風險概況與掃描時間。
+      以下為本次風險評估中納入計算的掃描紀錄摘要，可用來快速了解各設備的風險狀況與掃描時間點，並作為追蹤改善情形之依據。
     </p>
+
     <table>
       <thead>
       <tr>
-        <th style="width: 9%;">掃描 ID</th>
-        <th style="width: 18%;">設備名稱 / IP</th>
-        <th style="width: 10%;">掃描類型</th>
-        <th style="width: 16%;">完成時間</th>
+        <th style="width: 10%;">掃描 ID</th>
+        <th style="width: 25%;">設備名稱 / IP</th>
+        <th style="width: 10%;">掃描模式</th>
+        <th style="width: 18%;">掃描時間</th>
         <th style="width: 10%;">風險分數</th>
         <th style="width: 10%;">風險等級</th>
         <th style="width: 12%;">開放 Port 數</th>
@@ -697,13 +565,14 @@
     </table>
   </section>
 
-  <!-- 三、弱點類型與分布（對應 Step2 的 Top N 類別） -->
+  <!-- 三、弱點類型與分布 -->
   <section>
     <h2>三、弱點類型與分布</h2>
     <p class="section-note">
-      依弱點類別統計可協助判斷常見錯誤類型（如管理介面未加密、過多開放 Port 等），
-      做為制定修補優先順序的依據，內容對應風險分析頁 Step 2 下方的「依弱點類別統計」。
+      本節依據平台預先定義的弱點類型（如: HTTP 設定不安全、憑證問題、弱密碼等），彙整各類弱點件數與嚴重度分布，
+      有助於辨識目前 IoT 環境中較常出現的風險樣態。
     </p>
+
     <table>
       <thead>
       <tr>
@@ -738,23 +607,27 @@
         {% endfor %}
       {% else %}
         <tr>
-          <td colspan="3">本次評估範圍內未統計到弱點類型資料。</td>
+          <td colspan="3">尚未整理弱點類型統計。</td>
         </tr>
       {% endif %}
       </tbody>
     </table>
+
+    {% if cve_total is not none %}
+      <p class="section-note">
+        另計有 {{ cve_total }} 筆與 CVE 資料庫對應之弱點項目，可對應至官方公告之修補建議與版本資訊。
+      </p>
+    {% endif %}
   </section>
 
-  <!-- 四、威脅建模摘要 -->
+  <!-- 四、威脅建模摘要（STRIDE / DREAD / 攻擊情境） -->
   <section>
     <h2>四、威脅建模摘要</h2>
     <p class="section-note">
-      本區為系統依據已掃描弱點，自動彙整之威脅建模結果，
-      以 STRIDE 與 DREAD 模型概略說明可能的攻擊面與潛在衝擊，作為管理階層決策參考，
-      內容屬初步建議情境，仍需由資安人員確認是否符合實際環境並調整描述。
+      本節根據目前弱點分布與設備角色，整理系統依 STRIDE / DREAD 方法論推估之威脅類型與攻擊情境，協助管理階層從「情境」角度理解風險。
     </p>
 
-    <div class="grid-3">
+    <div class="two-col">
       <div class="card">
         <div class="card-title">STRIDE 類型分布</div>
         <p>
@@ -799,93 +672,80 @@
                 </tr>
             </thead>
             <tbody>
+                {% for key, value in threat_dread.items() if key != 'avg_score' %}
                 <tr>
-                <td>Damage（影響程度）</td>
-                <td>{{ threat_dread.get('damage', '-') }}</td>
+                <td>{{ key|upper }}</td>
+                <td>{{ value }}</td>
                 </tr>
-                <tr>
-                <td>Reproducibility（可重現性）</td>
-                <td>{{ threat_dread.get('reproducibility', '-') }}</td>
-                </tr>
-                <tr>
-                <td>Exploitability（可利用性）</td>
-                <td>{{ threat_dread.get('exploitability', '-') }}</td>
-                </tr>
-                <tr>
-                <td>Affected Users（受影響使用者）</td>
-                <td>{{ threat_dread.get('affected_users', '-') }}</td>
-                </tr>
-                <tr>
-                <td>Discoverability（可發現性）</td>
-                <td>{{ threat_dread.get('discoverability', '-') }}</td>
-                </tr>
+                {% endfor %}
             </tbody>
             </table>
         {% else %}
-            <p class="section-note">
-            本次尚未計算 DREAD 平均分數或資料不足，僅列出攻擊情境作為參考。
-            </p>
+            <p>尚未產生 DREAD 評分。</p>
         {% endif %}
       </div>
+    </div>
 
-      <div class="card">
-        <div class="card-title">整體風險摘要</div>
-        <p>
-          下方為系統依據目前掃描結果與威脅建模所產生的整體風險描述，
-          可做為撰寫正式風險報告或向管理階層簡報時的參考文字。
-        </p>
-        <div class="summary-box">
-          {% if risk_summary %}
-            {{ risk_summary }}
-          {% else %}
-            尚未填寫風險摘要建議，可於系統中輸入自訂文字以反映實際營運情境。
-          {% endif %}
-        </div>
+    <div class="card" style="margin-top: 12px;">
+      <div class="card-title">整體風險摘要</div>
+      <p>
+        下方文字可用於管理階層簡報或正式文件撰寫時作為參考，說明目前 IoT 環境的整體風險情形與主要顧慮。
+      </p>
+      <div class="summary-box">
+        {% if risk_level_comment %}
+          {{ risk_level_comment }}
+        {% else %}
+          （尚未填寫整體風險摘要，可在風險分析頁 Step 3 中輸入說明文字。）
+        {% endif %}
       </div>
     </div>
 
     <h3>主要攻擊情境一覽</h3>
     <p class="section-note">
-      以下情境為系統依據常見 IoT 攻擊手法與目前偵測到的弱點種類所整理之「可能」攻擊途徑，
-      實務上仍需由資安人員檢視並修正內容，使其更貼近實際環境與威脅。
+      以下情境由平台依據目前掃描結果與弱點特徵彙整，用以示意「攻擊者可能採取的路徑」及其對營運的影響。
+      實務上仍需由資安人員檢視並調整內容，使其更貼近實際環境。
     </p>
+
     {% if threat_scenarios %}
       <div class="scenario-list">
         {% for s in threat_scenarios %}
           <div class="scenario-card">
-            <div class="scenario-header">
-              <div class="scenario-title">{{ s.title }}</div>
-              <div class="scenario-tags">
-                {% if s.stride_tags %}
-                  {% for tag in s.stride_tags %}
-                    <span class="tag tag-neutral">{{ tag }}</span>
-                  {% endfor %}
-                {% endif %}
-                {% if s.dread_score is not none %}
-                  <span class="tag tag-high">
-                    DREAD {{ "%.1f"|format(s.dread_score if s.get('dread_score') else s.get('risk_score', 0)) }}
-                  </span>
-                {% endif %}
-              </div>
+            <div class="scenario-title">
+              {{ s.title or ("攻擊情境 #" ~ loop.index) }}
             </div>
-            {% if s.short_desc %}
-              <div class="scenario-body">{{ s.short_desc }}</div>
-            {% endif %}
-            {% if s.steps %}
-              <ul class="scenario-steps">
-                {% for step in s.steps %}
-                  <li>{{ step }}</li>
-                {% endfor %}
-              </ul>
-            {% endif %}
+            <div class="scenario-meta">
+              {% if s.risk_level %}
+                風險等級：
+                {% if s.risk_level == "high" %}
+                  <span class="badge badge-high">High</span>
+                {% elif s.risk_level == "medium" %}
+                  <span class="badge badge-medium">Medium</span>
+                {% elif s.risk_level == "low" %}
+                  <span class="badge badge-low">Low</span>
+                {% else %}
+                  <span class="badge badge-none">None</span>
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="scenario-body">
+              {% if s.entry_point %}
+                <p><strong>可能入口：</strong>{{ s.entry_point }}</p>
+              {% endif %}
+              {% if s.path %}
+                <p><strong>攻擊途徑：</strong>{{ s.path }}</p>
+              {% endif %}
+              {% if s.impact %}
+                <p><strong>可能影響：</strong>{{ s.impact }}</p>
+              {% endif %}
+              {% if s.mitigation %}
+                <p><strong>建議緩解措施：</strong>{{ s.mitigation }}</p>
+              {% endif %}
+            </div>
           </div>
         {% endfor %}
       </div>
     {% else %}
-      <p class="section-note">
-        目前尚未建立可用的攻擊情境清單。建議先確認弱點類別與嚴重度設定是否完整，
-        再於系統中啟用攻擊情境自動產生或人工撰寫功能。
-      </p>
+      <p>目前尚未建立攻擊情境紀錄，可於風險分析頁中啟用 AI 威脅建模或由資安人員手動新增。</p>
     {% endif %}
   </section>
 
@@ -921,97 +781,62 @@
               {% elif overall_risk_level == "low" %}
                 <span class="risk-level-text risk-level-low">Low（低）</span>
               {% else %}
-                <span class="risk-level-text risk-level-none">尚未評等</span>
+                <span class="risk-level-text risk-level-none">未評等</span>
               {% endif %}
             </div>
             <div style="margin-top:4px;">
               {% if risk_level_comment %}
                 {{ risk_level_comment }}
               {% else %}
-                （尚未填寫補充說明，可說明判定此風險等級的原因，例如：關鍵服務是否暴露於外網、是否存在高風險弱點尚未修補等。）
+                （尚未輸入整體風險說明，可於 Step 3 中補充文字以反映實際狀況。）
               {% endif %}
             </div>
           </div>
-        </div>
-
-        <div class="section-hint">
-          ※ 建議風險分數與等級為系統推估結果，實際採用與否應由相關管理階層審核決定。
         </div>
       </div>
 
       <div>
         <h3>建議修補優先順序</h3>
-        <p class="section-note">
-          以下列出系統建議優先處理的幾項方向，可依實際資源與維運窗口進一步拆解為具體工作項目。
-        </p>
-        <ul class="info-list">
-          <li>優先修補具 Critical / High 嚴重度，且可從外網直接存取之弱點。</li>
-          <li>針對管理介面未加密、預設帳密或弱密碼等認證相關問題，儘速導入改善措施。</li>
-          <li>逐步關閉不必要的服務與 Port，減少攻擊面。</li>
-          <li>對於更新風險較高的設備，評估以分段滾動更新或備援切換方式降低中斷影響。</li>
-        </ul>
+        <div class="summary-box">
+          {% if planned_measures %}
+            {{ planned_measures }}
+          {% else %}
+            （尚未填寫。建議依設備重要程度與弱點嚴重度，說明：優先修補哪些服務或設備、
+            需於何時完成、是否需配合維護窗口或供應商支援等。）
+          {% endif %}
+        </div>
       </div>
     </div>
-  </section>
 
-  <!-- 六、管理階層決策與後續追蹤紀錄 -->
-  <section>
-    <h2>六、管理階層決策與後續追蹤紀錄</h2>
+    <h3>現有控制措施與殘餘風險</h3>
     <p class="section-note">
-      本區內容通常由資安負責人或相關管理階層填寫，作為風險接受、降低、移轉或避免的正式紀錄，
-      有助於未來稽核與事後檢討。
+      以下兩項內容可用來說明目前已實施的防護措施（如網路分段、存取控制、日誌監控等），以及在採取修補行動後仍需接受的殘餘風險。
     </p>
 
-    <h3>本次評估結論（摘要）</h3>
-    <p>
-      {% if management_summary %}
-        {{ management_summary }}
-      {% else %}
-        （尚未填寫。建議簡要說明本次評估結果，例如：是否需立即採取行動、需於何時前完成哪些改善等。）
-      {% endif %}
-    </p>
+    <div class="two-col">
+      <div>
+        <h4>現有控制措施</h4>
+        <div class="summary-box">
+          {% if existing_controls %}
+            {{ existing_controls }}
+          {% else %}
+            （尚未填寫。建議描述目前已存在的資安控制措施，例如：ACL、VLAN 區隔、VPN、帳號與密碼管理政策等。）
+          {% endif %}
+        </div>
+      </div>
+      <div>
+        <h4>殘餘風險與處置策略</h4>
+        <div class="summary-box">
+          {% if residual_risk_strategy %}
+            {{ residual_risk_strategy }}
+          {% else %}
+            （尚未填寫。建議說明：哪些風險將被接受、哪些風險預計透過保險或外包等方式移轉、以及預期何時再次檢討。）
+          {% endif %}
+        </div>
+      </div>
+    </div>
 
-    <h3>風險處置策略</h3>
-    <p class="section-note">
-      可依 ISO 27005 或常見風險管理流程，說明針對主要風險採取「接受、降低、移轉或避免」等策略。
-    </p>
-    <p>
-      {% if risk_treatment_plan %}
-        {{ risk_treatment_plan }}
-      {% else %}
-        （尚未填寫。建議說明哪些風險預計降到何種程度，以及負責單位與預計完成時間。）
-      {% endif %}
-    </p>
-
-    <h3>現有控制措施（補充說明）</h3>
-    <p class="section-note">
-      可補充目前已實施的防護措施，例如：網路區隔、防火牆 ACL、VPN、帳號權限控管、日誌監控與告警機制等。
-    </p>
-    <p>
-      {% if existing_controls %}
-        {{ existing_controls }}
-      {% else %}
-        （尚未填寫，建議補充目前已部署之帳密政策、網路區隔、防火牆與存取控制等措施。）
-      {% endif %}
-    </p>
-
-    <h3>預計改善措施（後續處置計畫）</h3>
-    <p class="section-note">
-      例如：關閉 Telnet / FTP、將 HTTP 管理介面改為 HTTPS、
-      排程韌體更新、導入弱密碼稽核、強化帳號分級與存取控管等。
-    </p>
-    <p>
-      {% if improvement_plan %}
-        {{ improvement_plan }}
-      {% else %}
-        （尚未填寫。建議列出具體改善項目與時程，以利後續追蹤。）
-      {% endif %}
-    </p>
-
-    <h3>殘餘風險與追蹤事項</h3>
-    <p class="section-note">
-      若有因營運考量而暫不修補的弱點，請於此註明殘餘風險與接受理由，並記錄後續追蹤情形。
-    </p>
+    <h4>補充說明</h4>
     <p>
       {% if residual_risk_note %}
         {{ residual_risk_note }}

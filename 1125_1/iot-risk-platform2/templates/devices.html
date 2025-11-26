@@ -893,6 +893,18 @@
         return "-";
       }
     }
+    function getScanStatusText(dev) {
+      const status = dev.scan_status || "not_scanned";
+      switch (status) {
+        case "scannable":
+          return "可掃描（最近一次掃描有偵測到服務）";
+        case "temporarily_unscannable":
+          return "暫時不可掃描（最近掃描未偵測到可掃描服務）";
+        case "not_scanned":
+        default:
+          return "尚未掃描";
+      }
+    }
 
     function renderTable() {
       const tbody = document.getElementById("device-tbody");
@@ -991,7 +1003,16 @@
                     <span class="detail-label">在線狀態</span>
                     <span class="detail-value">${onlineDisplay}</span>
                   </div>
+                  <div class="device-detail-item">
+                    <span class="detail-label">掃描狀態</span>
+                    <span class="detail-value">${getScanStatusText(dev)}</span>
+                  </div>
+                  <div class="device-detail-item">
+                    <span class="detail-label">最近掃描時間</span>
+                    <span class="detail-value">${dev.latest_scan_finished_at ? formatDateTime(dev.latest_scan_finished_at) : "-"}</span>
+                  </div>
                 </div>
+
                 <div class="device-detail-footer">
                   <div>
                     <span>建立時間：${formatDateTime(dev.created_at)}</span>
@@ -1198,7 +1219,7 @@
         if (devices.length) {
           refreshAllDevicesOnlineStatus();
         }
-      }, 10000);
+      }, 3000);
     });
   </script>
 </body>
